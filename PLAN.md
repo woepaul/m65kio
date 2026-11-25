@@ -1,0 +1,81 @@
+# m65kio: the MEGA65's SD card in Dolphin (planned)
+
+A KIO worker for `m65:/` URLs, so that KDE's Dolphin (and every KDE program, and through
+kio-fuse every other program) shows the MEGA65's SD card like a local folder. The file system
+logic stays in m65fs (`~/Labs/mega65/m65fs`, Java NIO provider); a native-image shared library
+makes it callable from the C++ worker.
+
+Status: idea, nothing built yet (noted 2026-11-25).
+
+## Architecture
+
+```
+Dolphin ── KIO ── kioworker process
+                    └─ m65kio worker plugin (C++, KF6 KIO::WorkerBase, thin shim)
+                          │  JNI Invocation API: start the VM, call one static method
+                          ▼
+                    libm65fs.so (native-image --shared)   or   libjvm.so + m65fs.jar (HotSpot, for debugging)
+                          │  m65Call(op, args, callbacks)
+                          ▼
+                    m65fs: Mega65FileSystem (NIO), RemoteSdSession, helper on the MEGA65
+                          │  callbacks into the worker via FFM downcalls
+                          ▼
+                    shim functions: data(), listEntry(), statEntry(), dataReq(), error(), finished()
+```
+
+- **Entry: JNI.** The C++ shim starts the VM with `JNI_CreateJavaVM` and calls one static
+  Java method (`m65Call`). The same C++ works with the native-image library and with a normal
+  HotSpot JVM (`libjvm.so`), so the Java side can be developed and debugged in the IDE.
+  Alternative: one `@CEntryPoint` function (native image only).
+- **Everything else: FFM.** The shim passes a table of C functions wrapping `WorkerBase`
+  (`data`, `listEntry`, `statEntry`, `dataReq`, `error`, `finished`, `processedSize`, …);
+  Java calls them through FFM downcalls with `MemorySegment`s. No KIO logic in C++.
+- KIO workers are single threaded: the thread that calls `m65Call` is attached to the VM, the
+  callbacks run on the same thread.
+
+## Operations
+
+| KIO | m65fs |
+|---|---|
+| `stat` | attributes of a path |
+| `listDir` | `Files.list` plus attributes, one `UDSEntry` per entry |
+| `get` | read channel, handed to KIO in chunks (`data()`) |
+| `put` | write channel (write-on-close: collected, written contiguously on close) |
+| `mkdir`, `del`, `rename` | `createDirectory`, `delete`, `move` |
+| errors | `NoSuchFileException` → `ERR_DOES_NOT_EXIST`, no contiguous space → `ERR_DISK_FULL`, `Mega65BusyException` → a readable message, … |
+
+## Points to get right
+
+1. **Session per operation** (or closed after a few seconds idle), not one for the worker's
+   lifetime: an open session locks the helper, and every `m65.*` command in a terminal would
+   get "busy" while Dolphin shows the card. m65fs reuses the running helper, so a session costs
+   about 40 ms.
+2. **Several workers:** Dolphin starts workers in parallel (listing, copying, previews), i.e.
+   several sessions from the same computer, which the helper answers with "busy 1".
+   `maxInstancesPerHost: 1` in the protocol metadata; in the bridge, wait and retry briefly on
+   "busy, same computer" (the CLI exits instead); previews off for `m65:/` (no thumbnails
+   reading every file over the network).
+3. **Progress when writing:** KIO counts the bytes handed to the worker; m65fs transfers on
+   close. The bridge reports progress itself from the block counters
+   (`Mega65FileSystem.bytesWritten()`, as `m65.cp -v` does), or the bar stands at 100 % while
+   the real transfer runs.
+4. **URLs:** `m65:/GAMES/...` without a host, using the remembered address (as the CLI);
+   optional host for a specific MEGA65 later.
+5. **Interrupted jobs:** cancelling a copy in Dolphin = closing without commit; m65fs keeps
+   the old content of an overwritten file (new files: currently left empty, see m65fs notes).
+
+## Spike first (the risky parts)
+
+With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses), Linux x86-64 and
+aarch64:
+
+1. JNI Invocation API in a `native-image --shared` library: `JNI_CreateJavaVM`, find a class,
+   call a static method; what the JNI configuration needs.
+2. FFM downcalls through function pointers obtained at run time (handed over by C), registered
+   at build time (reachability metadata, "foreign").
+3. Both in the same process; size of the library, start time, isolate handling.
+4. A tiny C test program first, then the C++ worker with CMake and KF6.
+
+## Licence
+
+m65fs is GPL-3.0; KIO is LGPL. The worker can be GPL-3.0.

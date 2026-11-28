@@ -107,7 +107,11 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
 - `-H:+AddAllCharsets` costs 5.8 MB: avoid; m65fs writes UTF-8.
 - The running binary's path: `ProcessHandle.current().info().command()`; argv[0]:
   `ProcessProperties.getArgumentVectorProgramName()` (not on Windows).
-- Not yet tried anywhere: `--shared` libraries, the JNI Invocation API into a native image,
+- `--shared` with m65fs (2026-11-28): build on the **class path**, not the module path. With
+  `--module-path`/`--add-modules`, native-image leaves out m65fs's NIO provider (registered by
+  `provides` in its module-info), `installedProviders()` doesn't find `mega65`; on the class
+  path `META-INF/services` works. A `@CEntryPoint` smoke test plus m65fs: 13 MB library, 9 s build.
+- Not yet tried anywhere: the JNI Invocation API into a native image,
   FFM downcalls from a native image. That is the spike in PLAN.md.
 
 ## KIO side

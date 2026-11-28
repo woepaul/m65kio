@@ -1,0 +1,67 @@
+# Every push and pull request: the bridge's tests and libm65fs.so with its C smoke test, on Linux
+# x86-64 and aarch64. m65fs comes from its GitHub release (the version in pom.xml, checksum in
+# tools/m65fs.sha256). Started by hand with an m65fs ref (gh workflow run build.yml -f
+# m65fs-ref=main), it builds m65fs from that ref instead: for m65fs changes not released yet.
+# (The C++ worker, CMake and KF6, joins here once it exists.)
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      m65fs-ref:
+        description: m65fs branch, tag or commit to build against (empty = the release in pom.xml)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,    platform: linux-amd64 }
+          - { os: ubuntu-24.04-arm, platform: linux-aarch64 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "25"
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: maven
+
+      - name: Maven (retried, Maven Central sometimes fails a download)
+        run: for i in 1 2 3; do ./mvnw -B -q -v && exit 0; sleep 15; done; exit 1
+
+      - name: m65fs from its release
+        if: inputs.m65fs-ref == ''
+        run: tools/fetch-m65fs.sh
+
+      - name: m65fs from ${{ inputs.m65fs-ref }}
+        if: inputs.m65fs-ref != ''
+        run: |
+          git clone --quiet https://github.com/woepaul/m65fs.git "$RUNNER_TEMP/m65fs"
+          cd "$RUNNER_TEMP/m65fs"
+          git checkout --quiet "${{ inputs.m65fs-ref }}"
+          ./mvnw -B -q -DskipTests install
+          echo "M65FS_VERSION=$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_ENV"
+
+      - name: Tests (HotSpot)
+        run: ./mvnw -B verify ${M65FS_VERSION:+-Dm65fs.version=$M65FS_VERSION}
+
+      - name: libm65fs.so and smoke test
+        run: tools/build-native.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libm65fs-${{ matrix.platform }}
+          path: target/native/

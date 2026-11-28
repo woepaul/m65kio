@@ -36,9 +36,14 @@ setup): **`NOTES.md`, read it before designing anything.**
 
 ## Using m65fs from here
 
-- Build and install it into `~/.m2`: `cd ../m65fs && ./mvnw -q -DskipTests install`
-  (coordinates `io.github.paw:m65fs:0.1.0-SNAPSHOT`; the source pom stays at that version,
-  releases set theirs in CI). Or the release jar `m65fs-0.3.0.jar` from GitHub.
+- The bridge (`pom.xml`, module `io.github.paw.m65kio`) depends on `io.github.paw:m65fs:${m65fs.version}`,
+  default the release in `pom.xml`. `tools/fetch-m65fs.sh` installs that release jar into `~/.m2`
+  (SHA-256 pinned in `tools/m65fs.sha256`; add a line per new release). Against the local
+  checkout: `cd ../m65fs && ./mvnw -q -DskipTests install` (the source pom stays at
+  `0.1.0-SNAPSHOT`), then `-Dm65fs.version=0.1.0-SNAPSHOT` for Maven, `M65FS_VERSION=0.1.0-SNAPSHOT`
+  for the scripts. CI (`.github/workflows/build.yml`) uses the release, or a given `m65fs-ref`.
+- `tools/build-native.sh`: `target/native/libm65fs.so` (+ headers) and the C smoke test
+  (`src/test/c/smoke.c`); about 10 s, 13 MB so far.
 - m65fs is a JPMS module `io.github.paw.m65fs`; `tools` is **not** exported. Its native-image
   metadata (`META-INF/native-image/io.github.paw/m65fs/reachability-metadata.json`, the MEGA65
   blobs as resources) is inside the jar and is picked up automatically by native-image.

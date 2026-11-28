@@ -1,0 +1,138 @@
+# m65kio
+
+[![Build](https://github.com/woepaul/m65kio/actions/workflows/build.yml/badge.svg)](https://github.com/woepaul/m65kio/actions/workflows/build.yml)
+
+The SD card of your [MEGA65](https://mega65.org) in Dolphin: a KIO worker for `m65:/` URLs.
+Browse the card like a local folder, open files with any KDE program, drag files onto it, create
+folders, rename, delete. It works over Ethernet, with no card reader, and nothing has to be
+installed on the MEGA65. Through [kio-fuse](https://invent.kde.org/system/kio-fuse), non-KDE
+programs can use the card too.
+
+![The c64 folder of a MEGA65's SD card in Dolphin, at m65:/c64](docs/dolphin-c64.png)
+
+The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the same code as the
+`m65.*` command line tools. m65kio is the bridge between it and KDE's KIO.
+
+- **Read and write:** listing, opening and copying files in both directions, new folders,
+  rename and move, delete (also folders with contents), modification times kept.
+- **Files stay contiguous:** like the m65 tools, m65kio never fragments a file (some cores and
+  the hypervisor can't use fragmented files).
+- **Real progress:** files are written to the card as the data arrives, so Dolphin's progress
+  bar shows the actual transfer, at m65fs's full speed (about 450 KiB/s writing). A cancelled
+  copy leaves the card as it was.
+- **Plays well with the m65 tools:** it finds the MEGA65 the way they do and shares the
+  remembered address, and it gives the MEGA65 back a second after the last operation, so
+  `m65.ls` and friends work alongside Dolphin.
+
+Status: early; tested with an R6 board. Linux and KDE Plasma 6 only. No packages yet: build it
+from source (below).
+
+## What you need
+
+- KDE Plasma 6 / KDE Frameworks 6 (Dolphin, KIO).
+- A MEGA65 on the local network, wired, with remote mode on (DIP switch 2, or SHIFT+£ after
+  every reset), as for the m65 tools. See the
+  [m65fs README](https://github.com/woepaul/m65fs#what-you-need).
+
+## Build and install
+
+Build requirements: CMake, a C++ compiler, extra-cmake-modules and the KF6 KIO development
+files (Fedora: `cmake gcc-c++ extra-cmake-modules kf6-kio-devel qt6-qtbase-devel`), plus
+`dosfstools` and `mtools` for the tests. GraalVM for JDK 25 is downloaded by the build script
+if `$GRAALVM_HOME` isn't set.
+
+m65kio currently needs m65fs from source (the features it uses are not released yet; with
+m65fs 0.4.0 `tools/fetch-m65fs.sh` will fetch the release instead):
+
+```sh
+git clone https://github.com/woepaul/m65fs ../m65fs
+(cd ../m65fs && ./mvnw -q -DskipTests install)
+tools/build-native.sh       # target/native/libm65fs.so, about 10 s
+cmake -B build -DCMAKE_INSTALL_PREFIX=$HOME/.local
+cmake --build build && cmake --install build
+tools/test-worker.sh        # end-to-end test with kioclient on a small card image
+```
+
+This installs the worker plugin into `~/.local/lib64/plugins/kf6/kio` and the library into
+`~/.local/lib64/m65kio`. KDE programs find the plugin if that directory is on
+`QT_PLUGIN_PATH`:
+
+```sh
+QT_PLUGIN_PATH=~/.local/lib64/plugins dolphin --new-window m65:/
+```
+
+To make that permanent, set `QT_PLUGIN_PATH` for your Plasma session (for example in
+`~/.config/plasma-workspace/env/m65kio.sh`), or install with `-DCMAKE_INSTALL_PREFIX=/usr`.
+
+## Using it
+
+Open `m65:/` in Dolphin (or any KDE file dialog). Paths are those of the card: `m65:/GAMES`,
+`m65:/LABS/KIOTESTS/file.prg`. Names are case-insensitive, as on the card.
+
+From a terminal:
+
+```sh
+kioclient ls m65:/
+kioclient cat m65:/TYPEME
+kioclient copy game.prg m65:/GAMES/
+```
+
+Environment variables (as for the m65 tools):
+
+| Variable | Meaning |
+|---|---|
+| `M65_TARGET=fe80::…%if` | The MEGA65's address. Default: the address the m65 tools remember (`~/.cache/m65fs/target`), else discovery. |
+| `M65_IMAGE=card.img` | An SD card image file instead of a MEGA65 (for testing). |
+| `QT_LOGGING_RULES=kf.kio.workers.m65.debug=true` | Log each operation with its time (in the journal: `journalctl --user`). |
+
+Things to know:
+
+- The MEGA65 serves one client at a time, so Dolphin's jobs on `m65:/` run one after the other.
+  While a job runs, an `m65.*` command gets "busy"; a second after the last operation the card
+  is free again. The worker itself waits up to 10 s when an `m65.*` command is running.
+- A file is written to the card in one contiguous run. If no free run is large enough, Dolphin
+  reports "disk full", even if the free space in total would suffice (`m65.defrag` and
+  `m65.df --contiguous` help).
+- The first operation after the MEGA65 was reset starts the transfer helper on it: the screen
+  switches to the transfer screen, as with the m65 tools.
+
+## How it works
+
+```
+Dolphin ── KIO ── kioworker ── kio_m65.so (C++, thin shim)
+                                 │ JNI: JNI_CreateJavaVM, then static calls into the bridge
+                                 ▼
+                               libm65fs.so (GraalVM native image, --shared)
+                                 bridge (Java) ── m65fs ── Ethernet ── MEGA65
+                                 │ callbacks: JNI native methods bound with RegisterNatives
+                                 ▼
+                               kio_m65.so: listEntry, data, readData, …
+```
+
+The worker plugin starts a Java VM inside the worker process through the JNI Invocation API.
+The VM is a GraalVM native image built as a shared library (18 MB, m65fs included), so it
+starts in about 1 ms and needs no installed Java. All file system logic is Java;
+the C++ side only translates between KIO and the bridge. The same plugin also runs against a
+normal HotSpot JVM (`M65KIO_LIB=…/libjvm.so`, `M65KIO_CLASSPATH=…`) for debugging the Java side.
+
+The worker keeps its session with the MEGA65 (and the session's directory cache) for a second
+after each operation, so the bursts Dolphin sends (it looks up every folder of the path on each
+drag event) cost one session. Measured on an R6 board, wired: listing a folder 45 ms in the
+worker (like `m65.ls`), lookups within a burst under 1 ms, writing about 470 KB/s.
+
+## Development
+
+- `PLAN.md`: plan and status. `NOTES.md`: what has been worked out (m65fs API, the MEGA65's
+  session model, timings, native-image and KIO details).
+- m65kio builds against m65fs `${m65fs.version}` in `pom.xml`: a release (fetched by
+  `tools/fetch-m65fs.sh`, checksum in `tools/m65fs.sha256`) or `0.1.0-SNAPSHOT`, built from
+  the m65fs sources (`cd ../m65fs && ./mvnw -q -DskipTests install`). The scripts take
+  `M65FS_VERSION=…`.
+- Tests: `./mvnw verify` (the bridge's operations on FAT32 images made by `mkfs.fat`),
+  `tools/build-native.sh` (a C program calling the native library and HotSpot through JNI),
+  `tools/test-worker.sh` (the installed worker through `kioclient`). CI runs all three on
+  Linux x86-64 and aarch64.
+
+## Licence
+
+GPL-3.0, like m65fs.

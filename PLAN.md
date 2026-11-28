@@ -36,6 +36,13 @@ Dolphin ── KIO ── kioworker process
 - KIO workers are single threaded: the thread that calls `m65Call` is attached to the VM, the
   callbacks run on the same thread.
 
+- **One library, one plugin, all protocols:** `m65:`, `d81:`, `d64:` and `d71:` share the same
+  `libm65fs.so` (m65fs, its M11 disk image provider and the bridge) and the same worker plugin,
+  whose metadata lists all four protocols (one plugin can serve several, as KDE's `archive`
+  worker does for tar/zip/ar). `m65Call` gets the URL's protocol; the Java side picks the file
+  system: m65fs (and through it images on the card) for `m65:`, the M11 provider on a local
+  file for the others. The VM starts once per `kioworker` process, whatever the protocol.
+
 ## Operations
 
 | KIO | m65fs |
@@ -95,7 +102,8 @@ With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses, already i
    browses local D64/D81 collections like zip archives: copy single programs out, drop files
    in. No MEGA65, network or helper involved, so it is easy to test and useful to everyone with
    disk images. Needs a MIME type per format (shipped by m65kio, by extension and size) and
-   `archiveMimetype` in the worker metadata. Depends on M11.
+   `archiveMimetype` in the worker metadata. Depends on M11. No extra build artifact: same
+   library and plugin as `m65:` (see Architecture).
 
 ## Licence
 

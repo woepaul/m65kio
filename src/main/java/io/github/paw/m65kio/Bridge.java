@@ -1,24 +1,35 @@
 package io.github.paw.m65kio;
 
+import io.github.paw.m65fs.remotesd.Mega65BusyException;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.spi.FileSystemProvider;
 
 /**
- * Entry into m65fs for the KIO worker, called from C/C++ through JNI ({@code JNI_CreateJavaVM},
- * exported by libm65fs.so and by HotSpot's libjvm.so). Methods called that way are listed in
- * {@code META-INF/native-image/io.github.paw/m65kio-bridge/reachability-metadata.json}. For now
- * the spike: JNI in, and JNI back out through native methods the worker binds
- * ({@link Callbacks}); the real entry ({@code m65Call}) follows from it.
+ * Entry into m65fs for the KIO worker, called from C++ through JNI ({@code JNI_CreateJavaVM},
+ * exported by libm65fs.so and by HotSpot's libjvm.so). The methods called that way are listed in
+ * {@code META-INF/native-image/io.github.paw/m65kio-bridge/reachability-metadata.json}.
+ *
+ * <p>Each operation takes the worker's context pointer ({@code ctx}, passed back to every
+ * {@link Callbacks} call) and the URL's path, and returns {@link #OK} or an error code, after
+ * reporting the error with {@link Callbacks#error}. The C++ side maps the codes to KIO errors.
  */
 public final class Bridge {
 
   /** The URI scheme of m65fs's NIO provider. */
   public static final String SCHEME = "mega65";
+
+  public static final int OK = 0;
+  public static final int DOES_NOT_EXIST = 1;
+  public static final int IS_DIRECTORY = 2;
+  public static final int IS_FILE = 3;
+  public static final int ACCESS_DENIED = 4;
+  /** No MEGA65 found, or its helper is busy: the message says which. */
+  public static final int CANNOT_CONNECT = 5;
+  public static final int CANNOT_READ = 6;
+  public static final int INTERNAL = 7;
 
   private Bridge() {}
 
@@ -28,33 +39,57 @@ public final class Bridge {
         .anyMatch(p -> SCHEME.equals(p.getScheme()));
   }
 
-  /**
-   * Spike: lists {@code dir} (a local directory) through the list_entry callback, sends a data
-   * block, then calls finished. Returns 0, or 1 on an I/O error.
-   *
-   * @param ctx the worker's context pointer, passed back to every callback
-   */
-  public static int spikeList(long ctx, String dir) {
-    try (DirectoryStream<Path> s = Files.newDirectoryStream(Path.of(dir))) {
-      for (Path p : s) {
-        BasicFileAttributes a = Files.readAttributes(p, BasicFileAttributes.class);
-        Callbacks.listEntry(ctx, p.getFileName().toString(), a.size(), a.isDirectory());
-      }
-    } catch (IOException e) {
-      return 1;
-    }
-    byte[] hello = "hello from Java".getBytes(StandardCharsets.UTF_8);
-    Callbacks.data(ctx, hello, hello.length);
-    Callbacks.finished(ctx);
-    return 0;
+  public static int stat(long ctx, String path) {
+    return run(ctx, () -> ops().stat(path, Callbacks.sink(ctx)));
   }
 
-  /** Spike: {@code n} calls of the tick callback; returns the nanoseconds they took. */
-  public static long spikeTicks(long ctx, int n) {
-    long t0 = System.nanoTime();
-    for (int i = 0; i < n; i++) {
-      Callbacks.tick(ctx);
+  public static int listDir(long ctx, String path) {
+    return run(ctx, () -> ops().listDir(path, Callbacks.sink(ctx)));
+  }
+
+  public static int get(long ctx, String path) {
+    return run(ctx, () -> ops().get(path, Callbacks.sink(ctx)));
+  }
+
+  private static Ops ops() {
+    return new Ops(CardSource.fromEnvironment());
+  }
+
+  @FunctionalInterface
+  private interface Op {
+    void run() throws IOException;
+  }
+
+  private static int run(long ctx, Op op) {
+    try {
+      op.run();
+      return OK;
+    } catch (Throwable e) {
+      int code = code(e);
+      Callbacks.error(ctx, code, message(e));
+      return code;
     }
-    return System.nanoTime() - t0;
+  }
+
+  /** The error code for an exception from an operation. */
+  static int code(Throwable e) {
+    return switch (e) {
+      case NoSuchFileException x -> DOES_NOT_EXIST;
+      case Ops.IsDirectoryException x -> IS_DIRECTORY;
+      case NotDirectoryException x -> IS_FILE;
+      case AccessDeniedException x -> ACCESS_DENIED;
+      case Mega65BusyException x -> CANNOT_CONNECT;
+      case IOException x -> CANNOT_READ;
+      default -> INTERNAL;
+    };
+  }
+
+  /** The text for the error: the path for the "file" errors (KIO words them), else the message. */
+  static String message(Throwable e) {
+    if (e instanceof NoSuchFileException x && x.getFile() != null) {
+      return x.getFile();
+    }
+    String m = e.getMessage();
+    return m == null || m.isBlank() ? e.toString() : m;
   }
 }

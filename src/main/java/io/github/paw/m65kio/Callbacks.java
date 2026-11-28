@@ -2,19 +2,48 @@ package io.github.paw.m65kio;
 
 /**
  * The worker's callbacks: native methods that the C++ side binds to its own functions with JNI
- * {@code RegisterNatives} after {@code JNI_CreateJavaVM} (see {@code src/test/c/smoke.c}). Each
- * call passes back the worker's context pointer (its WorkerBase*) as a {@code long}. The methods
- * are listed (jniAccessible) in the bridge's reachability-metadata.json.
+ * {@code RegisterNatives} after {@code JNI_CreateJavaVM} ({@code src/worker/jvm.cpp},
+ * {@code src/test/c/smoke.c}). Each call passes back the worker's context pointer (its
+ * WorkerBase*) as a {@code long}. The methods are listed (jniAccessible) in the bridge's
+ * reachability-metadata.json.
  */
 final class Callbacks {
 
   private Callbacks() {}
 
+  static native void listEntry(long ctx, String name, long size, long mtime, boolean isDir);
+
+  static native void statEntry(long ctx, String name, long size, long mtime, boolean isDir);
+
+  static native void totalSize(long ctx, long size);
+
   static native void data(long ctx, byte[] buf, int len);
 
-  static native void listEntry(long ctx, String name, long size, boolean isDir);
+  /** The operation failed: {@code code} one of {@link Bridge}'s error codes. */
+  static native void error(long ctx, int code, String message);
 
-  static native void finished(long ctx);
+  /** A {@link Sink} that hands everything to the worker. */
+  static Sink sink(long ctx) {
+    return new Sink() {
+      @Override
+      public void listEntry(String name, long size, long mtime, boolean isDir) {
+        Callbacks.listEntry(ctx, name, size, mtime, isDir);
+      }
 
-  static native void tick(long ctx);
+      @Override
+      public void statEntry(String name, long size, long mtime, boolean isDir) {
+        Callbacks.statEntry(ctx, name, size, mtime, isDir);
+      }
+
+      @Override
+      public void totalSize(long size) {
+        Callbacks.totalSize(ctx, size);
+      }
+
+      @Override
+      public void data(byte[] buf, int len) {
+        Callbacks.data(ctx, buf, len);
+      }
+    };
+  }
 }

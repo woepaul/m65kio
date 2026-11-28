@@ -43,7 +43,15 @@ setup): **`NOTES.md`, read it before designing anything.**
   `0.1.0-SNAPSHOT`), then `-Dm65fs.version=0.1.0-SNAPSHOT` for Maven, `M65FS_VERSION=0.1.0-SNAPSHOT`
   for the scripts. CI (`.github/workflows/build.yml`) uses the release, or a given `m65fs-ref`.
 - `tools/build-native.sh`: `target/native/libm65fs.so` (+ headers) and the C smoke test
-  (`src/test/c/smoke.c`); about 10 s, 13 MB so far.
+  (`src/test/c/smoke.c`, the bridge's operations on a small FAT32 image, against the native
+  library and HotSpot); about 10 s, 18 MB.
+- The worker: `cmake -B build -DCMAKE_INSTALL_PREFIX=$HOME/.local && cmake --build build &&
+  cmake --install build` (plugin in `~/.local/lib64/plugins/kf6/kio`, library in
+  `~/.local/lib64/m65kio`), then `tools/test-worker.sh` (kioclient on an image). By hand:
+  `QT_PLUGIN_PATH=~/.local/lib64/plugins M65_IMAGE=card.img kioclient ls m65:/`. Without
+  `M65_IMAGE` the worker talks to the MEGA65 (ask first, see above). HotSpot instead of the
+  native library (debugging): `M65KIO_LIB=$GRAALVM/lib/server/libjvm.so
+  M65KIO_CLASSPATH=target/m65kio-bridge-*.jar:target/lib/m65fs-*.jar`.
 - m65fs is a JPMS module `io.github.paw.m65fs`; `tools` is **not** exported. Its native-image
   metadata (`META-INF/native-image/io.github.paw/m65fs/reachability-metadata.json`, the MEGA65
   blobs as resources) is inside the jar and is picked up automatically by native-image.

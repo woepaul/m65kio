@@ -1,11 +1,11 @@
-/* Smoke test for the bridge, both directions (tools/build-native.sh):
- *   C -> Java: JNI Invocation API (JNI_CreateJavaVM, FindClass, CallStatic...Method)
- *   Java -> C: JNI too: native methods of Callbacks, bound to the C functions below with
- *              RegisterNatives (no FFM)
+/* Smoke test for the bridge (tools/build-native.sh), the way the worker uses it:
+ *   C -> Java: JNI Invocation API (JNI_CreateJavaVM, FindClass, CallStaticIntMethod)
+ *   Java -> C: native methods of Callbacks, bound with RegisterNatives
  * The same code runs against libm65fs.so (native image) and HotSpot's libjvm.so; for HotSpot set
  * M65KIO_CLASSPATH to the bridge jar and m65fs jar.
  *
- *   smoke [DIR]     DIR: a local directory to list through the callbacks (default ".") */
+ *   M65_IMAGE=card.img smoke FILE SIZE
+ * card.img: a FAT32 image with /FILE of SIZE bytes in its root. */
 #include <jni.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -14,40 +14,42 @@
 #include <time.h>
 
 typedef struct {
-  int entries, dirs, finished;
-  long long bytes_listed;
-  char data[64];
-  long ticks;
+  int entries, stats, error;
+  char name[256];
+  long long size, total, received;
+  char message[512];
 } worker;
 
-/* The native methods of io.github.paw.m65kio.Callbacks; ctx is the worker pointer. */
-static void JNICALL cb_data(JNIEnv *env, jclass c, jlong ctx, jbyteArray buf, jint len) {
-  worker *w = (worker *) (intptr_t) ctx;
-  jint n = len < (jint) sizeof w->data - 1 ? len : (jint) sizeof w->data - 1;
-  (*env)->GetByteArrayRegion(env, buf, 0, n, (jbyte *) w->data);
-  w->data[n] = 0;
+static worker *W(jlong ctx) { return (worker *) (intptr_t) ctx; }
+
+static void JNICALL list_entry(JNIEnv *env, jclass c, jlong ctx, jstring name, jlong size,
+                               jlong mtime, jboolean is_dir) {
+  const char *s = (*env)->GetStringUTFChars(env, name, NULL);
+  printf("  %s %-12s %10lld  mtime %lld\n", is_dir ? "d" : "-", s, (long long) size, (long long) mtime);
+  (*env)->ReleaseStringUTFChars(env, name, s);
+  W(ctx)->entries++;
 }
 
-static void JNICALL cb_list_entry(JNIEnv *env, jclass c, jlong ctx, jstring name, jlong size,
-                                  jboolean is_dir) {
-  worker *w = (worker *) (intptr_t) ctx;
-  w->entries++;
-  w->dirs += is_dir;
-  w->bytes_listed += size;
-  if (w->entries <= 3) {
-    /* (modified UTF-8; the C++ worker takes GetStringChars, UTF-16, straight into a QString) */
-    const char *s = (*env)->GetStringUTFChars(env, name, NULL);
-    printf("  %s %s (%lld bytes)\n", is_dir ? "d" : "-", s, (long long) size);
-    (*env)->ReleaseStringUTFChars(env, name, s);
-  }
+static void JNICALL stat_entry(JNIEnv *env, jclass c, jlong ctx, jstring name, jlong size,
+                               jlong mtime, jboolean is_dir) {
+  const char *s = (*env)->GetStringUTFChars(env, name, NULL);
+  snprintf(W(ctx)->name, sizeof W(ctx)->name, "%s", s);
+  (*env)->ReleaseStringUTFChars(env, name, s);
+  W(ctx)->size = size;
+  W(ctx)->stats++;
 }
 
-static void JNICALL cb_finished(JNIEnv *env, jclass c, jlong ctx) {
-  ((worker *) (intptr_t) ctx)->finished = 1;
+static void JNICALL total_size(JNIEnv *env, jclass c, jlong ctx, jlong size) { W(ctx)->total = size; }
+
+static void JNICALL data(JNIEnv *env, jclass c, jlong ctx, jbyteArray buf, jint len) {
+  W(ctx)->received += len;
 }
 
-static void JNICALL cb_tick(JNIEnv *env, jclass c, jlong ctx) {
-  ((worker *) (intptr_t) ctx)->ticks++;
+static void JNICALL error(JNIEnv *env, jclass c, jlong ctx, jint code, jstring message) {
+  const char *s = (*env)->GetStringUTFChars(env, message, NULL);
+  snprintf(W(ctx)->message, sizeof W(ctx)->message, "%s", s);
+  (*env)->ReleaseStringUTFChars(env, message, s);
+  W(ctx)->error = code;
 }
 
 static double ms_since(struct timespec *t0) {
@@ -62,8 +64,23 @@ static int fail(JNIEnv *env, const char *what) {
   return 1;
 }
 
+/* Calls Bridge.<method>(ctx, path), returns its result code. */
+static jint call(JNIEnv *env, jclass bridge, jmethodID m, worker *w, const char *path) {
+  memset(w, 0, sizeof *w);
+  jstring jpath = (*env)->NewStringUTF(env, path);
+  jint rc = (*env)->CallStaticIntMethod(env, bridge, m, (jlong) (intptr_t) w, jpath);
+  (*env)->DeleteLocalRef(env, jpath);
+  return (*env)->ExceptionCheck(env) ? -1 : rc;
+}
+
 int main(int argc, char **argv) {
-  const char *dir = argc > 1 ? argv[1] : ".";
+  if (argc != 3 || !getenv("M65_IMAGE")) {
+    fprintf(stderr, "usage: M65_IMAGE=card.img smoke FILE SIZE\n");
+    return 2;
+  }
+  char path[300];
+  snprintf(path, sizeof path, "/%s", argv[1]);
+  long long expected = atoll(argv[2]);
   struct timespec t0;
 
   /* HotSpot needs the class path; the native image has it built in. */
@@ -85,46 +102,42 @@ int main(int argc, char **argv) {
   printf("JNI_CreateJavaVM: %.1f ms\n", ms_since(&t0));
 
   jclass bridge = (*env)->FindClass(env, "io/github/paw/m65kio/Bridge");
-  if (!bridge) return fail(env, "FindClass Bridge (JNI metadata?)");
-  jmethodID installed = (*env)->GetStaticMethodID(env, bridge, "m65fsInstalled", "()Z");
-  jmethodID list = (*env)->GetStaticMethodID(env, bridge, "spikeList", "(JLjava/lang/String;)I");
-  jmethodID ticks = (*env)->GetStaticMethodID(env, bridge, "spikeTicks", "(JI)J");
-  if (!installed || !list || !ticks) return fail(env, "GetStaticMethodID (JNI metadata?)");
-
   jclass callbacks = (*env)->FindClass(env, "io/github/paw/m65kio/Callbacks");
-  if (!callbacks) return fail(env, "FindClass Callbacks (JNI metadata?)");
+  if (!bridge || !callbacks) return fail(env, "FindClass (JNI metadata?)");
+  jmethodID installed = (*env)->GetStaticMethodID(env, bridge, "m65fsInstalled", "()Z");
+  jmethodID stat = (*env)->GetStaticMethodID(env, bridge, "stat", "(JLjava/lang/String;)I");
+  jmethodID list = (*env)->GetStaticMethodID(env, bridge, "listDir", "(JLjava/lang/String;)I");
+  jmethodID get = (*env)->GetStaticMethodID(env, bridge, "get", "(JLjava/lang/String;)I");
+  if (!installed || !stat || !list || !get) return fail(env, "GetStaticMethodID (JNI metadata?)");
   JNINativeMethod natives[] = {
-    { "data", "(J[BI)V", (void *) cb_data },
-    { "listEntry", "(JLjava/lang/String;JZ)V", (void *) cb_list_entry },
-    { "finished", "(J)V", (void *) cb_finished },
-    { "tick", "(J)V", (void *) cb_tick },
+    { "listEntry", "(JLjava/lang/String;JJZ)V", (void *) list_entry },
+    { "statEntry", "(JLjava/lang/String;JJZ)V", (void *) stat_entry },
+    { "totalSize", "(JJ)V", (void *) total_size },
+    { "data", "(J[BI)V", (void *) data },
+    { "error", "(JILjava/lang/String;)V", (void *) error },
   };
-  if ((*env)->RegisterNatives(env, callbacks, natives, 4) != JNI_OK) return fail(env, "RegisterNatives");
+  if ((*env)->RegisterNatives(env, callbacks, natives, 5) != JNI_OK) return fail(env, "RegisterNatives");
 
-  /* C -> Java */
   if (!(*env)->CallStaticBooleanMethod(env, bridge, installed)) return fail(env, "m65fs provider");
-  printf("m65fs provider found (JNI)\n");
+  printf("m65fs provider found\n");
 
-  /* Java -> C */
-  worker w = { 0 };
-  jstring jdir = (*env)->NewStringUTF(env, dir);
+  worker w;
   clock_gettime(CLOCK_MONOTONIC, &t0);
-  jint rc = (*env)->CallStaticIntMethod(env, bridge, list, (jlong) (intptr_t) &w, jdir);
-  double first = ms_since(&t0);
-  if ((*env)->ExceptionCheck(env) || rc != 0) return fail(env, "spikeList");
-  if (w.entries == 0 || !w.finished || strcmp(w.data, "hello from Java") != 0)
-    return fail(NULL, "callbacks not called as expected");
-  printf("callbacks (JNI natives): %d entries (%d dirs, %lld bytes), data \"%s\", finished; first call %.1f ms\n",
-         w.entries, w.dirs, w.bytes_listed, w.data, first);
+  if (call(env, bridge, list, &w, "/") != 0 || w.entries < 1) return fail(env, "listDir /");
+  printf("listDir /: %d entries, %.1f ms\n", w.entries, ms_since(&t0));
 
   clock_gettime(CLOCK_MONOTONIC, &t0);
-  (*env)->CallStaticIntMethod(env, bridge, list, (jlong) (intptr_t) &w, jdir);
-  printf("second call: %.2f ms\n", ms_since(&t0));
+  if (call(env, bridge, stat, &w, path) != 0 || w.stats != 1 || w.size != expected)
+    return fail(env, "stat FILE");
+  printf("stat %s: %s, %lld bytes, %.1f ms\n", path, w.name, w.size, ms_since(&t0));
 
-  const int n = 1000000;
-  jlong ns = (*env)->CallStaticLongMethod(env, bridge, ticks, (jlong) (intptr_t) &w, n);
-  if ((*env)->ExceptionCheck(env) || w.ticks != n) return fail(env, "spikeTicks");
-  printf("%d empty callbacks: %.1f ns each\n", n, (double) ns / n);
+  clock_gettime(CLOCK_MONOTONIC, &t0);
+  if (call(env, bridge, get, &w, path) != 0 || w.total != expected || w.received != expected)
+    return fail(env, "get FILE");
+  printf("get %s: %lld bytes, %.1f ms\n", path, w.received, ms_since(&t0));
+
+  if (call(env, bridge, get, &w, "/NO/SUCH/FILE") != 1) return fail(env, "get missing: DOES_NOT_EXIST");
+  printf("get /NO/SUCH/FILE: error %d (%s)\n", w.error, w.message);
 
   (*vm)->DestroyJavaVM(vm);
   printf("OK\n");

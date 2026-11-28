@@ -2,7 +2,8 @@
 # x86-64 and aarch64. m65fs comes from its GitHub release (the version in pom.xml, checksum in
 # tools/m65fs.sha256). Started by hand with an m65fs ref (gh workflow run build.yml -f
 # m65fs-ref=main), it builds m65fs from that ref instead: for m65fs changes not released yet.
-# (The C++ worker, CMake and KF6, joins here once it exists.)
+# Then the C++ worker (KF6; in a Fedora container, Ubuntu has no KF6 development packages) with
+# that libm65fs.so, tested end to end with kioclient (tools/test-worker.sh).
 name: Build
 
 on:
@@ -42,6 +43,9 @@ jobs:
       - name: Maven (retried, Maven Central sometimes fails a download)
         run: for i in 1 2 3; do ./mvnw -B -q -v && exit 0; sleep 15; done; exit 1
 
+      - name: Tools for the test images
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dosfstools mtools
+
       - name: m65fs from its release
         if: inputs.m65fs-ref == ''
         run: tools/fetch-m65fs.sh
@@ -65,3 +69,37 @@ jobs:
         with:
           name: libm65fs-${{ matrix.platform }}
           path: target/native/
+
+  worker:
+    name: worker (${{ matrix.platform }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    container: fedora:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,    platform: linux-amd64 }
+          - { os: ubuntu-24.04-arm, platform: linux-aarch64 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KF6, Qt, CMake, JNI header, test tools
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          cmake gcc-c++ extra-cmake-modules kf6-kio-devel qt6-qtbase-devel java-devel
+          kde-cli-tools dosfstools mtools diffutils
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: libm65fs-${{ matrix.platform }}
+          path: target/native
+
+      - name: Build and install the worker
+        run: |
+          cmake -B build -DCMAKE_INSTALL_PREFIX="$PWD/inst" -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build
+          cmake --install build
+
+      - name: End-to-end test (kioclient on an image)
+        run: tools/test-worker.sh "$PWD/inst"

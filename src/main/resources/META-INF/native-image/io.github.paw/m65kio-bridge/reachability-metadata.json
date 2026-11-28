@@ -5,18 +5,20 @@
       "jniAccessible": true,
       "methods": [
         { "name": "m65fsInstalled", "parameterTypes": [] },
-        { "name": "spikeList", "parameterTypes": ["long", "java.lang.String"] },
-        { "name": "spikeTicks", "parameterTypes": ["long", "int"] }
+        { "name": "stat", "parameterTypes": ["long", "java.lang.String"] },
+        { "name": "listDir", "parameterTypes": ["long", "java.lang.String"] },
+        { "name": "get", "parameterTypes": ["long", "java.lang.String"] }
       ]
     },
     {
       "type": "io.github.paw.m65kio.Callbacks",
       "jniAccessible": true,
       "methods": [
+        { "name": "listEntry", "parameterTypes": ["long", "java.lang.String", "long", "long", "boolean"] },
+        { "name": "statEntry", "parameterTypes": ["long", "java.lang.String", "long", "long", "boolean"] },
+        { "name": "totalSize", "parameterTypes": ["long", "long"] },
         { "name": "data", "parameterTypes": ["long", "byte[]", "int"] },
-        { "name": "listEntry", "parameterTypes": ["long", "java.lang.String", "long", "boolean"] },
-        { "name": "finished", "parameterTypes": ["long"] },
-        { "name": "tick", "parameterTypes": ["long"] }
+        { "name": "error", "parameterTypes": ["long", "int", "java.lang.String"] }
       ]
     }
   ]

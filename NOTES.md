@@ -133,7 +133,19 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
   `maxInstancesPerHost: 1` to keep Dolphin's parallel workers from fighting over the helper).
 - `kioclient ls m65:/`, `kioclient cat m65:/TYPEME` for testing without Dolphin; KIO workers
   run in `kioworker` processes started per request; logs with `QT_LOGGING_RULES` and
-  `journalctl --user -f`.
+  `journalctl --user -f` (category `kf.kio.workers.m65`, e.g. "VM started ... in 1 ms").
+- First worker (2026-11-28): `kioclient ls m65:/` on the 16 GB release image 80 ms in all
+  (kioworker start, VM 1 ms, image open, listing), `cat` of an 800 KB D81 73 ms, byte-identical
+  to `m65.cp`. With HotSpot (`M65KIO_LIB`) the VM starts in 29 ms.
+- With a non-system prefix (`~/.local`) ECM installs plugins to `lib64/plugins`, not
+  `lib64/qt6/plugins`; `QT_PLUGIN_PATH` must name it. kioclient spawns kioworker itself and
+  passes its environment on (so `M65_IMAGE`, `QT_PLUGIN_PATH` work); Dolphin would need them
+  in the session, or a system install.
+- KIO texts for the "file" errors (`ERR_DOES_NOT_EXIST` etc.) take the URL; m65fs's own
+  messages (busy, no MEGA65) go out as `ERR_WORKER_DEFINED`.
+- CI: Ubuntu runners have no KF6 development packages; the worker job runs in `fedora:latest`
+  (`kf6-kio-devel qt6-qtbase-devel extra-cmake-modules java-devel kde-cli-tools dosfstools
+  mtools diffutils`), checked locally with podman.
 - Previews/thumbnails would read every file over the network: off for `m65:/`.
 - PETSCII: m65fs 0.3.0 has `tools/Petscii.java` (PETSCII to Unicode, both character sets,
   checked against the real machine). Card file names are FAT/ASCII, so KIO doesn't need it;

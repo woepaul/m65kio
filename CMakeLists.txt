@@ -1,0 +1,41 @@
+cmake_minimum_required(VERSION 3.22)
+project(m65kio VERSION 0.1.0 LANGUAGES CXX)
+
+# The KIO worker plugin kio_m65 (C++, KF6) and the native library it loads, libm65fs.so (built by
+# tools/build-native.sh into target/native). See PLAN.md.
+#
+#   tools/build-native.sh
+#   cmake -B build -DCMAKE_INSTALL_PREFIX=$HOME/.local && cmake --build build && cmake --install build
+
+find_package(ECM 6.0 REQUIRED NO_MODULE)
+set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+include(KDEInstallDirs)
+include(KDECMakeSettings)
+include(KDECompilerSettings NO_POLICY_SCOPE)
+
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core)
+find_package(KF6 6.0 REQUIRED COMPONENTS KIO CoreAddons)
+
+# jni.h: only the header (the VM comes from libm65fs.so, or libjvm.so via M65KIO_LIB, at run time)
+find_path(JNI_INCLUDE_DIR jni.h
+  HINTS $ENV{GRAALVM_HOME}/include $ENV{JAVA_HOME}/include
+        $ENV{HOME}/.cache/m65fs/graalvm-community-openjdk-25.0.2+10.1/include /usr/lib/jvm/java/include
+  REQUIRED)
+find_path(JNI_MD_INCLUDE_DIR jni_md.h HINTS ${JNI_INCLUDE_DIR}/linux REQUIRED)
+
+set(M65KIO_NATIVE_LIB "${CMAKE_SOURCE_DIR}/target/native/libm65fs.so"
+  CACHE FILEPATH "libm65fs.so to install next to the worker (tools/build-native.sh)")
+set(M65KIO_LIB_DIR "${KDE_INSTALL_LIBDIR}/m65kio")
+
+kcoreaddons_add_plugin(kio_m65 SOURCES src/worker/worker.cpp src/worker/jvm.cpp
+  INSTALL_NAMESPACE "kf6/kio")
+target_include_directories(kio_m65 PRIVATE ${JNI_INCLUDE_DIR} ${JNI_MD_INCLUDE_DIR})
+target_compile_definitions(kio_m65 PRIVATE
+  M65KIO_LIB_PATH="${CMAKE_INSTALL_PREFIX}/${M65KIO_LIB_DIR}/libm65fs.so")
+target_link_libraries(kio_m65 PRIVATE KF6::KIOCore Qt6::Core ${CMAKE_DL_LIBS})
+
+if(EXISTS "${M65KIO_NATIVE_LIB}")
+  install(FILES "${M65KIO_NATIVE_LIB}" DESTINATION "${M65KIO_LIB_DIR}")
+else()
+  message(WARNING "${M65KIO_NATIVE_LIB} not found (run tools/build-native.sh): not installed")
+endif()

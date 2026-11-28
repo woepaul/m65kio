@@ -1,0 +1,143 @@
+#include "jvm.h"
+
+#include <QElapsedTimer>
+#include <QLoggingCategory>
+#include <dlfcn.h>
+
+Q_DECLARE_LOGGING_CATEGORY(KIO_M65)
+
+namespace m65kio {
+
+namespace {
+
+Receiver *receiver(jlong ctx) { return reinterpret_cast<Receiver *>(static_cast<intptr_t>(ctx)); }
+
+QString toQString(JNIEnv *env, jstring s) {
+  if (!s) return QString();
+  const jsize n = env->GetStringLength(s);
+  const jchar *chars = env->GetStringChars(s, nullptr);
+  QString q(reinterpret_cast<const QChar *>(chars), n);
+  env->ReleaseStringChars(s, chars);
+  return q;
+}
+
+// The native methods of io.github.paw.m65kio.Callbacks.
+void JNICALL native_listEntry(JNIEnv *env, jclass, jlong ctx, jstring name, jlong size, jlong mtime,
+                       jboolean isDir) {
+  receiver(ctx)->onListEntry(toQString(env, name), size, mtime, isDir);
+}
+
+void JNICALL native_statEntry(JNIEnv *env, jclass, jlong ctx, jstring name, jlong size, jlong mtime,
+                       jboolean isDir) {
+  receiver(ctx)->onStatEntry(toQString(env, name), size, mtime, isDir);
+}
+
+void JNICALL native_totalSize(JNIEnv *, jclass, jlong ctx, jlong size) { receiver(ctx)->onTotalSize(size); }
+
+void JNICALL native_data(JNIEnv *env, jclass, jlong ctx, jbyteArray buf, jint len) {
+  QByteArray d(len, Qt::Uninitialized);
+  env->GetByteArrayRegion(buf, 0, len, reinterpret_cast<jbyte *>(d.data()));
+  receiver(ctx)->onData(d);
+}
+
+void JNICALL native_error(JNIEnv *env, jclass, jlong ctx, jint code, jstring message) {
+  receiver(ctx)->onError(code, toQString(env, message));
+}
+
+using CreateJavaVM = jint(JNICALL *)(JavaVM **, void **, void *);
+
+} // namespace
+
+Jvm *Jvm::instance(QString *error) {
+  static Jvm *jvm = nullptr;
+  static QString startError;
+  if (!jvm && startError.isEmpty()) {
+    auto *j = new Jvm;
+    if (j->start(&startError)) {
+      jvm = j;
+    } else {
+      delete j;
+    }
+  }
+  if (!jvm) *error = startError;
+  return jvm;
+}
+
+// M65KIO_LIB: the library with JNI_CreateJavaVM (default: the installed libm65fs.so; HotSpot's
+// libjvm.so for debugging, then M65KIO_CLASSPATH names the bridge jar and the m65fs jar).
+bool Jvm::start(QString *error) {
+  QElapsedTimer timer;
+  timer.start();
+  QByteArray lib = qgetenv("M65KIO_LIB");
+  if (lib.isEmpty()) lib = M65KIO_LIB_PATH;
+  void *handle = dlopen(lib.constData(), RTLD_NOW | RTLD_LOCAL);
+  if (!handle) {
+    *error = QStringLiteral("Cannot load %1: %2").arg(QString::fromLocal8Bit(lib), QString::fromLocal8Bit(dlerror()));
+    return false;
+  }
+  auto create = reinterpret_cast<CreateJavaVM>(dlsym(handle, "JNI_CreateJavaVM"));
+  if (!create) {
+    *error = QStringLiteral("%1 has no JNI_CreateJavaVM").arg(QString::fromLocal8Bit(lib));
+    return false;
+  }
+
+  QByteArray classpath = qgetenv("M65KIO_CLASSPATH");
+  QByteArray cpOption = "-Djava.class.path=" + classpath;
+  JavaVMOption options[1];
+  JavaVMInitArgs args{};
+  args.version = JNI_VERSION_21;
+  args.options = options;
+  args.ignoreUnrecognized = JNI_FALSE;
+  if (!classpath.isEmpty()) {
+    options[args.nOptions++].optionString = cpOption.data();
+  }
+  if (create(&m_vm, reinterpret_cast<void **>(&m_env), &args) != JNI_OK) {
+    *error = QStringLiteral("JNI_CreateJavaVM failed (%1)").arg(QString::fromLocal8Bit(lib));
+    return false;
+  }
+
+  auto fail = [&](const char *what) {
+    if (m_env->ExceptionCheck()) {
+      m_env->ExceptionDescribe();
+      m_env->ExceptionClear();
+    }
+    *error = QStringLiteral("m65fs bridge: %1 (%2)").arg(QLatin1String(what), QString::fromLocal8Bit(lib));
+    return false;
+  };
+  jclass bridge = m_env->FindClass("io/github/paw/m65kio/Bridge");
+  jclass callbacks = m_env->FindClass("io/github/paw/m65kio/Callbacks");
+  if (!bridge || !callbacks) return fail("classes not found");
+  m_bridge = static_cast<jclass>(m_env->NewGlobalRef(bridge));
+  m_stat = m_env->GetStaticMethodID(m_bridge, "stat", "(JLjava/lang/String;)I");
+  m_listDir = m_env->GetStaticMethodID(m_bridge, "listDir", "(JLjava/lang/String;)I");
+  m_get = m_env->GetStaticMethodID(m_bridge, "get", "(JLjava/lang/String;)I");
+  if (!m_stat || !m_listDir || !m_get) return fail("methods not found");
+
+  const JNINativeMethod natives[] = {
+    {const_cast<char *>("listEntry"), const_cast<char *>("(JLjava/lang/String;JJZ)V"), reinterpret_cast<void *>(native_listEntry)},
+    {const_cast<char *>("statEntry"), const_cast<char *>("(JLjava/lang/String;JJZ)V"), reinterpret_cast<void *>(native_statEntry)},
+    {const_cast<char *>("totalSize"), const_cast<char *>("(JJ)V"), reinterpret_cast<void *>(native_totalSize)},
+    {const_cast<char *>("data"), const_cast<char *>("(J[BI)V"), reinterpret_cast<void *>(native_data)},
+    {const_cast<char *>("error"), const_cast<char *>("(JILjava/lang/String;)V"), reinterpret_cast<void *>(native_error)},
+  };
+  if (m_env->RegisterNatives(callbacks, natives, std::size(natives)) != JNI_OK) return fail("RegisterNatives failed");
+  qCInfo(KIO_M65) << "VM started from" << lib << "in" << timer.elapsed() << "ms";
+  return true;
+}
+
+int Jvm::call(jmethodID method, Receiver *r, const QString &path) {
+  // (the worker is single threaded: this is the thread that created the VM)
+  m_env->PushLocalFrame(16);
+  jstring jpath = m_env->NewString(reinterpret_cast<const jchar *>(path.utf16()), path.size());
+  jint rc = m_env->CallStaticIntMethod(m_bridge, method, static_cast<jlong>(reinterpret_cast<intptr_t>(r)), jpath);
+  if (m_env->ExceptionCheck()) {  // Bridge reports its errors itself; this is a bug
+    m_env->ExceptionDescribe();
+    m_env->ExceptionClear();
+    r->onError(INTERNAL, QStringLiteral("uncaught exception in the m65fs bridge"));
+    rc = INTERNAL;
+  }
+  m_env->PopLocalFrame(nullptr);
+  return rc;
+}
+
+} // namespace m65kio

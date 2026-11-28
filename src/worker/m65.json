@@ -1,0 +1,15 @@
+{
+    "KDE-KIO-Protocols": {
+        "m65": {
+            "protocol": "m65",
+            "Icon": "media-flash-sd-mmc",
+            "input": "none",
+            "output": "filesystem",
+            "listing": ["Name", "Type", "Size", "Date", "Access"],
+            "reading": true,
+            "maxInstances": 4,
+            "maxInstancesPerHost": 1,
+            "determineMimetypeFromExtension": true
+        }
+    }
+}

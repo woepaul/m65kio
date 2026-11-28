@@ -40,15 +40,15 @@ public final class Bridge {
   }
 
   public static int stat(long ctx, String path) {
-    return run(ctx, () -> ops().stat(path, Callbacks.sink(ctx)));
+    return run(ctx, () -> ops().stat(path, new Callbacks.NativeSink(ctx)));
   }
 
   public static int listDir(long ctx, String path) {
-    return run(ctx, () -> ops().listDir(path, Callbacks.sink(ctx)));
+    return run(ctx, () -> ops().listDir(path, new Callbacks.NativeSink(ctx)));
   }
 
   public static int get(long ctx, String path) {
-    return run(ctx, () -> ops().get(path, Callbacks.sink(ctx)));
+    return run(ctx, () -> ops().get(path, new Callbacks.NativeSink(ctx)));
   }
 
   private static Ops ops() {
@@ -74,12 +74,12 @@ public final class Bridge {
   /** The error code for an exception from an operation. */
   static int code(Throwable e) {
     return switch (e) {
-      case NoSuchFileException x -> DOES_NOT_EXIST;
-      case Ops.IsDirectoryException x -> IS_DIRECTORY;
-      case NotDirectoryException x -> IS_FILE;
-      case AccessDeniedException x -> ACCESS_DENIED;
-      case Mega65BusyException x -> CANNOT_CONNECT;
-      case IOException x -> CANNOT_READ;
+      case NoSuchFileException _ -> DOES_NOT_EXIST;
+      case Ops.IsDirectoryException _ -> IS_DIRECTORY;
+      case NotDirectoryException _ -> IS_FILE;
+      case AccessDeniedException _ -> ACCESS_DENIED;
+      case Mega65BusyException _ -> CANNOT_CONNECT;
+      case IOException _ -> CANNOT_READ;
       default -> INTERNAL;
     };
   }
@@ -89,7 +89,7 @@ public final class Bridge {
     if (e instanceof NoSuchFileException x && x.getFile() != null) {
       return x.getFile();
     }
-    String m = e.getMessage();
+    var m = e.getMessage();
     return m == null || m.isBlank() ? e.toString() : m;
   }
 }

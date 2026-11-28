@@ -23,27 +23,25 @@ final class Callbacks {
   static native void error(long ctx, int code, String message);
 
   /** A {@link Sink} that hands everything to the worker. */
-  static Sink sink(long ctx) {
-    return new Sink() {
-      @Override
-      public void listEntry(String name, long size, long mtime, boolean isDir) {
-        Callbacks.listEntry(ctx, name, size, mtime, isDir);
-      }
+  record NativeSink(long ctx) implements Sink {
+    @Override
+    public void listEntry(String name, long size, long mtime, boolean isDir) {
+      Callbacks.listEntry(ctx, name, size, mtime, isDir);
+    }
 
-      @Override
-      public void statEntry(String name, long size, long mtime, boolean isDir) {
-        Callbacks.statEntry(ctx, name, size, mtime, isDir);
-      }
+    @Override
+    public void statEntry(String name, long size, long mtime, boolean isDir) {
+      Callbacks.statEntry(ctx, name, size, mtime, isDir);
+    }
 
-      @Override
-      public void totalSize(long size) {
-        Callbacks.totalSize(ctx, size);
-      }
+    @Override
+    public void totalSize(long size) {
+      Callbacks.totalSize(ctx, size);
+    }
 
-      @Override
-      public void data(byte[] buf, int len) {
-        Callbacks.data(ctx, buf, len);
-      }
-    };
+    @Override
+    public void data(byte[] buf, int len) {
+      Callbacks.data(ctx, buf, len);
+    }
   }
 }

@@ -25,10 +25,11 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <junit.version>5.13.4</junit.version>
     <!-- The m65fs this builds against. A release: tools/fetch-m65fs.sh installs its jar into
-         ~/.m2 (checksum in tools/m65fs.sha256). The local checkout instead:
-         (cd ../m65fs && ./mvnw -q -DskipTests install), then -Dm65fs.version=0.1.0-SNAPSHOT
-         (the scripts take M65FS_VERSION=0.1.0-SNAPSHOT). -->
-    <m65fs.version>0.3.0</m65fs.version>
+         ~/.m2 (checksum in tools/m65fs.sha256). 0.1.0-SNAPSHOT: the sources,
+         (cd ../m65fs && ./mvnw -q -DskipTests install); CI builds them from m65fs's main.
+         Now the snapshot: Mega65Finder is not released yet (back to a release with m65fs 0.4.0).
+         Override: -Dm65fs.version=..., in the scripts M65FS_VERSION=... -->
+    <m65fs.version>0.1.0-SNAPSHOT</m65fs.version>
   </properties>
 
   <dependencyManagement>

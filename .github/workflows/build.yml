@@ -1,7 +1,8 @@
 # Every push and pull request: the bridge's tests and libm65fs.so with its C smoke test, on Linux
-# x86-64 and aarch64. m65fs comes from its GitHub release (the version in pom.xml, checksum in
-# tools/m65fs.sha256). Started by hand with an m65fs ref (gh workflow run build.yml -f
-# m65fs-ref=main), it builds m65fs from that ref instead: for m65fs changes not released yet.
+# x86-64 and aarch64. m65fs: its GitHub release if pom.xml names one (checksum in
+# tools/m65fs.sha256), else (a -SNAPSHOT, m65fs changes not released yet) built from its main
+# branch. Started by hand with an m65fs ref (gh workflow run build.yml -f m65fs-ref=BRANCH),
+# it builds m65fs from that ref.
 # Then the C++ worker (KF6; in a Fedora container, Ubuntu has no KF6 development packages) with
 # that libm65fs.so, tested end to end with kioclient (tools/test-worker.sh).
 name: Build
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       m65fs-ref:
-        description: m65fs branch, tag or commit to build against (empty = the release in pom.xml)
+        description: m65fs branch, tag or commit to build against (empty = as pom.xml says)
         type: string
         default: ""
 
@@ -46,16 +47,20 @@ jobs:
       - name: Tools for the test images
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dosfstools mtools
 
-      - name: m65fs from its release
-        if: inputs.m65fs-ref == ''
-        run: tools/fetch-m65fs.sh
-
-      - name: m65fs from ${{ inputs.m65fs-ref }}
-        if: inputs.m65fs-ref != ''
+      # A release (m65fs.version in pom.xml) comes from GitHub; a -SNAPSHOT version, or a given
+      # m65fs-ref, is built from the m65fs sources (main by default).
+      - name: m65fs
         run: |
+          v=$(./mvnw -q help:evaluate -Dexpression=m65fs.version -DforceStdout)
+          ref="${{ inputs.m65fs-ref }}"
+          if [[ -z "$ref" && "$v" != *-SNAPSHOT ]]; then
+            tools/fetch-m65fs.sh "$v"
+            exit 0
+          fi
           git clone --quiet https://github.com/woepaul/m65fs.git "$RUNNER_TEMP/m65fs"
           cd "$RUNNER_TEMP/m65fs"
-          git checkout --quiet "${{ inputs.m65fs-ref }}"
+          git checkout --quiet "${ref:-main}"
+          echo "== m65fs from source: $(git log -1 --format='%h %s')"
           ./mvnw -B -q -DskipTests install
           echo "M65FS_VERSION=$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_ENV"
 

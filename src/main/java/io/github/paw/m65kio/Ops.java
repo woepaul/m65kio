@@ -1,9 +1,6 @@
 package io.github.paw.m65kio;
 
-import io.github.paw.m65fs.nio.Mega65FileSystem;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
@@ -26,23 +23,23 @@ final class Ops {
   }
 
   void stat(String path, Sink sink) throws IOException {
-    try (Mega65FileSystem fs = source.open()) {
-      Path p = fs.getPath(normalize(path));
-      BasicFileAttributes a = Files.readAttributes(p, BasicFileAttributes.class);
+    try (var fs = source.open()) {
+      var p = fs.getPath(normalize(path));
+      var a = Files.readAttributes(p, BasicFileAttributes.class);
       sink.statEntry(name(p), a.size(), mtime(a), a.isDirectory());
     }
   }
 
   void listDir(String path, Sink sink) throws IOException {
-    try (Mega65FileSystem fs = source.open()) {
-      Path dir = fs.getPath(normalize(path));
+    try (var fs = source.open()) {
+      var dir = fs.getPath(normalize(path));
       if (!Files.isDirectory(dir)) {
         Files.readAttributes(dir, BasicFileAttributes.class); // NoSuchFileException if missing
         throw new NotDirectoryException(path);
       }
-      try (DirectoryStream<Path> s = Files.newDirectoryStream(dir)) {
-        for (Path p : s) {
-          BasicFileAttributes a = Files.readAttributes(p, BasicFileAttributes.class);
+      try (var s = Files.newDirectoryStream(dir)) {
+        for (var p : s) {
+          var a = Files.readAttributes(p, BasicFileAttributes.class);
           sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), a.isDirectory());
         }
       }
@@ -50,15 +47,15 @@ final class Ops {
   }
 
   void get(String path, Sink sink) throws IOException {
-    try (Mega65FileSystem fs = source.open()) {
-      Path p = fs.getPath(normalize(path));
-      BasicFileAttributes a = Files.readAttributes(p, BasicFileAttributes.class);
+    try (var fs = source.open()) {
+      var p = fs.getPath(normalize(path));
+      var a = Files.readAttributes(p, BasicFileAttributes.class);
       if (a.isDirectory()) {
         throw new IsDirectoryException(path);
       }
       sink.totalSize(a.size());
-      byte[] buf = new byte[BLOCK];
-      try (InputStream in = Files.newInputStream(p)) {
+      var buf = new byte[BLOCK];
+      try (var in = Files.newInputStream(p)) {
         int n;
         while ((n = in.readNBytes(buf, 0, buf.length)) > 0) {
           sink.data(buf, n);
@@ -72,7 +69,7 @@ final class Ops {
   }
 
   private static String name(Path p) {
-    Path f = p.getFileName();
+    var f = p.getFileName();
     return f == null ? "." : f.toString();
   }
 

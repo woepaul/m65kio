@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the shared library target/native/libm65fs.so (with libm65fs.h and graal_isolate.h) with
 # GraalVM native-image, from the bridge jar and m65fs (its jar from ~/.m2, see pom.xml), then
-# compiles and runs the C smoke test (src/test/c/smoke.c) against it.
+# compiles and runs the C smoke test (src/test/c/smoke.c: JNI in, FFM callbacks out) against it
+# and against HotSpot's libjvm.so.
 #
 #   tools/build-native.sh [native-image options]
 #   M65FS_VERSION=0.1.0-SNAPSHOT tools/build-native.sh     against the local m65fs checkout
@@ -58,9 +59,15 @@ mkdir -p "$OUT"
 echo "== native-image ($("$NI" --version | head -1))"
 "$NI" --shared -march=compatibility -cp "$JAR:$LIBS" -o "$OUT/libm65fs" "$@"
 
-echo "== smoke test"
-cc -O1 -Wall -I"$OUT" -o "$OUT/smoke" "$HERE/src/test/c/smoke.c" -L"$OUT" -lm65fs -Wl,-rpath,'$ORIGIN'
-"$OUT/smoke"
-rm -f "$OUT/smoke"
+# The same test program against the native library and against HotSpot (libjvm.so).
+CFLAGS=(-O1 -Wall -I"$GRAALVM_HOME/include" -I"$GRAALVM_HOME/include/linux")
+echo "== smoke test: libm65fs.so"
+cc "${CFLAGS[@]}" -o "$OUT/smoke" "$HERE/src/test/c/smoke.c" -L"$OUT" -lm65fs -Wl,-rpath,'$ORIGIN'
+"$OUT/smoke" "$OUT"
+JVM="$GRAALVM_HOME/lib/server"
+echo "== smoke test: HotSpot ($JVM/libjvm.so)"
+cc "${CFLAGS[@]}" -o "$OUT/smoke-hotspot" "$HERE/src/test/c/smoke.c" -L"$JVM" -ljvm -Wl,-rpath,"$JVM"
+M65KIO_CLASSPATH="$JAR:$LIBS" "$OUT/smoke-hotspot" "$OUT"
+rm -f "$OUT/smoke" "$OUT/smoke-hotspot"
 
 echo "== done: $OUT/libm65fs.so ($(du -h "$OUT/libm65fs.so" | cut -f1))"

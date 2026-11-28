@@ -3,7 +3,6 @@
  */
 module io.github.paw.m65kio {
   requires io.github.paw.m65fs;
-  requires static org.graalvm.nativeimage; // only used inside the native library
 
   exports io.github.paw.m65kio;
 }

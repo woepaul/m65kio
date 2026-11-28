@@ -29,7 +29,6 @@
          (cd ../m65fs && ./mvnw -q -DskipTests install), then -Dm65fs.version=0.1.0-SNAPSHOT
          (the scripts take M65FS_VERSION=0.1.0-SNAPSHOT). -->
     <m65fs.version>0.3.0</m65fs.version>
-    <graalvm.version>25.0.2</graalvm.version>
   </properties>
 
   <dependencyManagement>
@@ -49,13 +48,6 @@
       <groupId>io.github.paw</groupId>
       <artifactId>m65fs</artifactId>
       <version>${m65fs.version}</version>
-    </dependency>
-    <!-- @CEntryPoint and friends; only used inside the native library, compile only -->
-    <dependency>
-      <groupId>org.graalvm.sdk</groupId>
-      <artifactId>nativeimage</artifactId>
-      <version>${graalvm.version}</version>
-      <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>

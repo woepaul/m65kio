@@ -1,0 +1,20 @@
+{
+  "reflection": [
+    {
+      "type": "io.github.paw.m65kio.Bridge",
+      "jniAccessible": true,
+      "methods": [
+        { "name": "m65fsInstalled", "parameterTypes": [] },
+        { "name": "spikeList", "parameterTypes": ["long", "long", "java.lang.String"] },
+        { "name": "spikeTicks", "parameterTypes": ["long", "long", "int"] }
+      ]
+    }
+  ],
+  "foreign": {
+    "downcalls": [
+      { "returnType": "void", "parameterTypes": ["void*", "void*", "size_t"] },
+      { "returnType": "void", "parameterTypes": ["void*", "void*", "long long", "int"] },
+      { "returnType": "void", "parameterTypes": ["void*"] }
+    ]
+  }
+}

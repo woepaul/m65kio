@@ -27,9 +27,12 @@ Dolphin ── KIO ── kioworker process
 ```
 
 - **Entry: JNI.** The C++ shim starts the VM with `JNI_CreateJavaVM` and calls one static
-  Java method (`m65Call`). The same C++ works with the native-image library and with a normal
-  HotSpot JVM (`libjvm.so`), so the Java side can be developed and debugged in the IDE.
-  Alternative: one `@CEntryPoint` function (native image only).
+  Java method (`m65Call`). A `--shared` native image exports the JNI Invocation API itself;
+  the classes and methods reachable from C are listed in the bridge's
+  `META-INF/native-image/io.github.paw/m65kio-bridge/reachability-metadata.json`
+  (`"jniAccessible": true`). No `@CEntryPoint`, no GraalVM SDK dependency. The same C++ works
+  with a normal HotSpot JVM (`libjvm.so`, plus `-Djava.class.path=…`), so the Java side can be
+  developed and debugged in the IDE (both checked 2026-11-28 with `src/test/c/smoke.c`).
 - **Everything else: FFM.** The shim passes a table of C functions wrapping `WorkerBase`
   (`data`, `listEntry`, `statEntry`, `dataReq`, `error`, `finished`, `processedSize`, …);
   Java calls them through FFM downcalls with `MemorySegment`s. No KIO logic in C++.
@@ -80,11 +83,20 @@ Dolphin ── KIO ── kioworker process
 With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses, already in
 `~/.cache/m65fs/graalvm-community-openjdk-25.0.2+10.1`), Linux x86-64 and aarch64:
 
-1. JNI Invocation API in a `native-image --shared` library: `JNI_CreateJavaVM`, find a class,
-   call a static method; what the JNI configuration needs.
-2. FFM downcalls through function pointers obtained at run time (handed over by C), registered
-   at build time (reachability metadata, "foreign").
-3. Both in the same process; size of the library, start time, isolate handling.
+1. ~~JNI Invocation API in a `native-image --shared` library: `JNI_CreateJavaVM`, find a class,
+   call a static method; what the JNI configuration needs.~~ Works (2026-11-28, the smoke test
+   in `tools/build-native.sh`): one `reflection` entry with `jniAccessible` and `methods`.
+2. ~~FFM downcalls through function pointers obtained at run time (handed over by C), registered
+   at build time (reachability metadata, "foreign").~~ Works (2026-11-28): C passes a table of
+   function pointers and a context pointer as `jlong`s, Java calls them through address-less
+   downcall handles (`Linker.downcallHandle(FunctionDescriptor)`, one per signature, listed under
+   `foreign.downcalls`); `--enable-native-access=ALL-UNNAMED` in the bridge's
+   `native-image.properties`.
+3. ~~Both in the same process; size of the library, start time, isolate handling.~~ Measured
+   (`src/test/c/smoke.c`, x86-64): `JNI_CreateJavaVM` 1 ms (HotSpot 26 ms); first call with
+   callbacks 1 ms (HotSpot 35 ms), then 0.1 ms; an empty callback 2.7 us (HotSpot 10 ns; fine
+   next to 20 ms network round trips); library 16 MB (13 MB without FFM: FFM support costs
+   ~3 MB). No isolate handling needed: `JNI_CreateJavaVM` creates the isolate.
 4. A tiny C test program first, then the C++ worker with CMake and KF6.
 
 ## Deliverables, in order

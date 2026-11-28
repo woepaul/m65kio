@@ -101,7 +101,8 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
 - The GraalVM SDK (`org.graalvm.sdk:nativeimage`) is `provided`/optional in m65fs and
   `requires static`; code that touches it is behind a check of
   `System.getProperty("org.graalvm.nativeimage.imagecode")` and in a nested class, so the JVM
-  never loads it. A `@CEntryPoint` in the bridge needs the SDK at compile time the same way.
+  never loads it. The bridge doesn't need the SDK: the entry is JNI (`JNI_CreateJavaVM` is
+  exported by every `--shared` image), configured by reachability metadata, no `@CEntryPoint`.
 - `@Platforms(...)` / `Platform.includedIn(...)` exist to keep platform code out of an image
   (not used in m65fs: a few KB weren't worth it).
 - `-H:+AddAllCharsets` costs 5.8 MB: avoid; m65fs writes UTF-8.
@@ -110,9 +111,23 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
 - `--shared` with m65fs (2026-11-28): build on the **class path**, not the module path. With
   `--module-path`/`--add-modules`, native-image leaves out m65fs's NIO provider (registered by
   `provides` in its module-info), `installedProviders()` doesn't find `mega65`; on the class
-  path `META-INF/services` works. A `@CEntryPoint` smoke test plus m65fs: 13 MB library, 9 s build.
-- Not yet tried anywhere: the JNI Invocation API into a native image,
-  FFM downcalls from a native image. That is the spike in PLAN.md.
+  path `META-INF/services` works. 13 MB library with m65fs, 9 s build.
+- JNI Invocation API into the `--shared` image works: C calls `JNI_CreateJavaVM`, `FindClass`,
+  `GetStaticMethodID`, `CallStaticBooleanMethod` (`src/test/c/smoke.c`; `jni.h` from
+  `$GRAALVM_HOME/include`). Metadata: `reflection` entry with `"jniAccessible": true` and the
+  `methods`; a missing one gives `MissingJNIRegistrationError` (to list them:
+  `--exact-reachability-metadata -XX:MissingRegistrationReportingMode=Warn`).
+- FFM downcalls to function pointers handed over by C work in the `--shared` image
+  (`Callbacks.java`): `MemorySegment.ofAddress(table)`, address-less handles
+  `Linker.downcallHandle(descriptor)` invoked with the function pointer first, each signature
+  under `foreign.downcalls` (`void*`, `size_t`, `long long`, `int`, return `void`), and
+  `--enable-native-access=ALL-UNNAMED` in `native-image.properties` (class path build). On
+  HotSpot via JNI, pass `--enable-native-access=ALL-UNNAMED` as a `JavaVMOption`.
+- Cost in the image: an FFM downcall ~2.7 us (HotSpot 10 ns), the same whether the handle is
+  bound to the address or not; `--initialize-at-build-time` for the class holding the handles
+  fails (NPE in the builder: downcall handles can't go into the image heap). FFM support adds
+  ~3 MB (13 -> 16 MB). If either ever matters: native-image's own C interface
+  (`@InvokeCFunctionPointer`, GraalVM SDK, image only) would be the alternative.
 
 ## KIO side
 

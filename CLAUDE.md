@@ -1,0 +1,52 @@
+# m65kio
+
+A KIO worker for `m65:/` URLs: the MEGA65's SD card in Dolphin (and every KDE program, and via
+kio-fuse every other program). The file system logic is **m65fs** (`../m65fs`, Java NIO
+provider, same author); this project is the bridge. Plan: `PLAN.md`. Facts already worked out
+(m65fs API, the helper's ownership model, timings, native-image lessons, this machine's KF6
+setup): **`NOTES.md`, read it before designing anything.**
+
+## Working with the user
+
+- Commit and push only when the user asks ("commit", "commit and push"). Develop on `main`.
+  There is no GitHub remote yet; m65fs is github.com/woepaul/m65fs (`gh` is logged in as woepaul).
+- Answers short and concrete; a recommendation rather than a list of options. Measure before
+  optimising (the user likes numbers: "time it").
+- The user cares about size: no bloat in native images (a 5.8 MB charset table was rejected;
+  resources go into the image zipped). Linux only here (KDE); no Windows concerns.
+- Hardware: the user's MEGA65 (R6 board) is on their desk, on the LAN. **Ask before using it**
+  and wait for "MEGA65 is on"; the user may be copying files to it. Never `m65.reset` or write
+  to the card during the user's work without asking. Remote mode (DIP switch 2, or SHIFT+£)
+  is lost on every reset/power cycle; if `m65.discover` finds nothing, ask the user to enable it.
+- Messages and file text in English. Licence GPL-3.0 (like m65fs).
+
+## Environment (checked 2026-11-28)
+
+- Fedora 45, KDE Plasma 6.8.3, x86-64. KF6 6.32 with headers: `kf6-kio-devel`,
+  `extra-cmake-modules`, `qt6-qtbase-devel` (Qt 6.11); CMake package `KF6KIO`
+  (`/usr/lib64/cmake/KF6KIO`). Worker plugins live in `/usr/lib64/qt6/plugins/kf6/kio/`.
+  `kio-fuse` and `kioclient` are installed. cmake, gcc/g++, clang available.
+- Java: the system `java` is 27; m65fs needs 25+. GraalVM Community for JDK 25 (25.0.2) is in
+  `~/.cache/m65fs/graalvm-community-openjdk-25.0.2+10.1` (downloaded by m65fs's
+  `tools/build-native.sh`, which shows how to fetch and checksum it).
+- The m65 command line tools (m65fs 0.3.0 code) are installed in `~/.local/bin` (`m65.ls`,
+  `m65.cp`, …, bash completion). The skill `../m65fs/.claude/skills/m65fs/SKILL.md` documents
+  them; use them to set up and check card state while testing the worker.
+
+## Using m65fs from here
+
+- Build and install it into `~/.m2`: `cd ../m65fs && ./mvnw -q -DskipTests install`
+  (coordinates `io.github.paw:m65fs:0.1.0-SNAPSHOT`; the source pom stays at that version,
+  releases set theirs in CI). Or the release jar `m65fs-0.3.0.jar` from GitHub.
+- m65fs is a JPMS module `io.github.paw.m65fs`; `tools` is **not** exported. Its native-image
+  metadata (`META-INF/native-image/io.github.paw/m65fs/reachability-metadata.json`, the MEGA65
+  blobs as resources) is inside the jar and is picked up automatically by native-image.
+- Changes needed in m65fs go there (its own conventions: CHANGELOG "Unreleased" entry, tests,
+  README); the first one is in `NOTES.md` ("Needed from m65fs").
+
+## Testing without hardware
+
+- `Mega65FileSystem.openImage(Path, env)` opens an SD card image file with the same code paths
+  (m65fs's tests build small images with `src/test/.../fat32/FatImages.java`). The tools take
+  `M65_IMAGE=card.img`. `../mega65_release_sd_master_16gb.img` is a real 16 GB card image
+  (use a copy, or open it read-only).

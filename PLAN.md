@@ -5,7 +5,10 @@ kio-fuse every other program) shows the MEGA65's SD card like a local folder. Th
 logic stays in m65fs (`~/Labs/mega65/m65fs`, Java NIO provider); a native-image shared library
 makes it callable from the C++ worker.
 
-Status: idea, nothing built yet (noted 2026-11-25).
+Status: planned, nothing built yet (noted 2026-11-25; kickoff notes added 2026-11-28, after
+m65fs 0.3.0). Read `NOTES.md` first: m65fs API, the helper's ownership model, timings,
+native-image lessons and this machine's KF6 setup. Next steps: the spike below, and in m65fs
+the library API for finding the MEGA65 (`NOTES.md`, "Needed from m65fs").
 
 ## Architecture
 
@@ -59,15 +62,16 @@ Dolphin ── KIO ── kioworker process
    close. The bridge reports progress itself from the block counters
    (`Mega65FileSystem.bytesWritten()`, as `m65.cp -v` does), or the bar stands at 100 % while
    the real transfer runs.
-4. **URLs:** `m65:/GAMES/...` without a host, using the remembered address (as the CLI);
-   optional host for a specific MEGA65 later.
+4. **URLs:** `m65:/GAMES/...` without a host, using the remembered address (as the CLI; that
+   logic has to move from m65fs's CLI into its library first, see `NOTES.md`); optional host
+   for a specific MEGA65 later.
 5. **Interrupted jobs:** cancelling a copy in Dolphin = closing without commit; m65fs keeps
    the old content of an overwritten file (new files: currently left empty, see m65fs notes).
 
 ## Spike first (the risky parts)
 
-With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses), Linux x86-64 and
-aarch64:
+With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses, already in
+`~/.cache/m65fs/graalvm-community-openjdk-25.0.2+10.1`), Linux x86-64 and aarch64:
 
 1. JNI Invocation API in a `native-image --shared` library: `JNI_CreateJavaVM`, find a class,
    call a static method; what the JNI configuration needs.

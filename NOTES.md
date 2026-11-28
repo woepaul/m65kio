@@ -1,0 +1,151 @@
+# Notes for m65kio: what is known already
+
+Collected 2026-11-28 from the m65fs work (releases 0.1 to 0.3.0), so a new session doesn't have
+to rediscover it. Paths are relative to `../m65fs`.
+
+## Opening the card from Java
+
+```java
+Map<String, Object> env = Map.of(
+    "target", "fe80::…%enp5s0",   // the MEGA65's address (see "Needed from m65fs")
+    "quitOnClose", false,          // end with release: the helper keeps running, next open ~40 ms
+    "readOnly", false);
+try (var fs = (Mega65FileSystem) FileSystems.newFileSystem(URI.create("mega65://auto/"), env)) {
+  Files.list(fs.getPath("/GAMES"))...
+}
+```
+
+- One open = one session with the transfer helper on the MEGA65. Opening with a helper that is
+  already running costs about 40 ms; without one, m65fs triggers the MEGA65 over Ethernet and
+  uploads the helper (about 0.5 s, the screen switches to the transfer screen).
+- `quitOnClose` defaults to `true` (the MEGA65 resets on close). The CLI uses `false`, so the
+  helper stays for the next command; m65kio should too.
+- Env options (README "Options"): `target`, `timeout` (3000 ms per request), `readAhead`,
+  `readOnly`, `zone` (FAT stores local times), `shadowMemoryLimit` (write buffer before it
+  spills to a temp file, 8 MiB), `force`, and since 0.3.0 `runningOnly` (only a running, free
+  helper, never trigger; used by tab completion; `runningTimeout`, 150 ms).
+- A second `newFileSystem` for the same URI while one is open throws
+  `FileSystemAlreadyExistsException` (one registered file system per key).
+- Image files: `Mega65FileSystem.openImage(path, env)`; same code, no network.
+
+## The file system's behaviour (mirror it in KIO)
+
+- FAT32, long names, **case-insensitive** lookups (`/GAMES/x.d81` = `/games/X.D81`); show
+  names as stored. Max file size 4 GiB - 1.
+- **Write on close:** a write channel collects everything on this computer (`Shadow`: memory,
+  then a temp file) and writes it to the card **contiguously** when it is closed; files are
+  never fragmented (some cores and the hypervisor can't use fragmented files). If there is no
+  contiguous space, close fails (map to `ERR_DISK_FULL`) and an overwritten file keeps its old
+  content. Known gap: an interrupted copy to a *new* file leaves a 0-byte file (the directory
+  entry is created at open).
+- Progress of the real transfer happens at close: `Mega65FileSystem.bytesWritten()` /
+  `bytesRead()` count the bytes on the wire (the CLI's progress, `tools/CopyLine.java`, polls
+  them from a thread every 250 ms; the time-left estimate uses a 10 s rate window).
+- Attributes: `Files.readAttributes(p, Mega65FileAttributes.class)` (view `mega65`): size,
+  times (FAT has no access time worth showing), `isContiguous()`, `shortName()`,
+  `startSector()`; views `basic`, `dos`, `mega65`. Free space: `Mega65FileStore`
+  (`getUsableSpace()`, `getTotalSpace()`); `Files.getFileStore(path)` or `fs.fileStore()`.
+- `Files.move` within the card works for files and directories (updates `..`).
+- `fs.showOnMega65(line, LineKind, replace)` prints a line on the MEGA65's transfer screen (the
+  CLI shows each command line there, e.g. `cp -v a m65:/`); m65kio could show
+  `dolphin: get /GAMES/x.d81`. `LineKind.COMMAND` for the command line.
+- Working directory: the hypervisor keeps a working directory shared with BASIC (`m65.cd`,
+  needs MEGA65 core development build 179+). KIO URLs are absolute; ignore it.
+
+## The helper's ownership model (decides the session strategy)
+
+The helper (`src/main/asm/helper/helper.a`, `HELPER_VERSION` 6) serves one session at a time,
+identified by the client's **IPv6 address**:
+
+- Hello is answered with the version, or with **busy** (`Mega65BusyException`, `status()`):
+  - `1`: another session *of this computer* is running (e.g. an `m65.cp` in a terminal, or a
+    second KIO worker);
+  - `2`: a session of another computer is running;
+  - `3`: the idle helper is reserved for another computer (its last user), until `m65.reset`
+    there or RUN/STOP on the MEGA65.
+- A session that has been **silent for 5 s (IDLE_SECS)** can be taken over by the same
+  computer. A session ends with *release* (`quitOnClose` false) or *quit* (reset).
+- The CLI exits on busy (no waiting). For KIO: never hold a session longer than an operation
+  (or a few seconds idle), or every `m65.*` command gets "busy 1"; on busy 1, wait and retry
+  briefly; on 2/3, show the exception's message (it is written for users).
+- The transfer screen shows `reserved for <IPv6>` plus idle/busy, a green border when idle and
+  red when busy, and RUN/STOP quits to BASIC only when idle.
+
+## Timings (MEGA65 R6, wired, helper already running, 2026-11-28)
+
+`m65.ls` (a whole process: start, session, lookup, list) on the user's card:
+`/` 46 ms, `/c64` 72 ms, `/c64/d64` 83 ms, depth 4 103 ms, depth 5 with 93 entries 128 ms.
+So about 46 ms base plus 20-25 ms per path level (each directory on the way is read); the
+number of entries matters little. A whole-card `m65.ls -R` (1244 entries) took 1.0 s. Native
+start of the m65 binary itself is a few ms. Inside one long-lived process the base drops
+(no process start; directory cache within a session).
+
+## Needed from m65fs (first steps)
+
+1. **Finding the MEGA65 as library API.** The CLI's logic is in `tools/M65fs.java`
+   (`machine()`, `discoverAndRemember()`, `targetCache()`), which is not exported: `M65_TARGET`;
+   else the address remembered in `$XDG_CACHE_HOME/m65fs/target` (`~/.cache/m65fs/target`),
+   used if it is on a wired interface and answers a quick check
+   (`RemoteSdSession.helperAnswers(target, 150 ms)` or `Etherload.answers(target, 300 ms)`);
+   else `Mega65Locator.discover(3 s)` (waits for the beacon, sent once a second; prefers wired)
+   and remember the result. Move this into the library (e.g. `transport`), keep the CLI using it,
+   so m65kio and the CLI share the cache file.
+2. Possibly: wait-and-retry on busy 1 as an option (the CLI wants no waiting).
+
+## native-image lessons from m65fs
+
+- `tools/build-native.sh`: `native-image -jar m65fs.jar -o m65 -march=compatibility`; about
+  15 s; the CLI image is ~19.6 MB. Resources must be listed in reachability metadata; the build
+  checks that the blobs are embedded. Platform-specific resources are assembled into one
+  `install.zip` before the build (only what that platform needs).
+- The GraalVM SDK (`org.graalvm.sdk:nativeimage`) is `provided`/optional in m65fs and
+  `requires static`; code that touches it is behind a check of
+  `System.getProperty("org.graalvm.nativeimage.imagecode")` and in a nested class, so the JVM
+  never loads it. A `@CEntryPoint` in the bridge needs the SDK at compile time the same way.
+- `@Platforms(...)` / `Platform.includedIn(...)` exist to keep platform code out of an image
+  (not used in m65fs: a few KB weren't worth it).
+- `-H:+AddAllCharsets` costs 5.8 MB: avoid; m65fs writes UTF-8.
+- The running binary's path: `ProcessHandle.current().info().command()`; argv[0]:
+  `ProcessProperties.getArgumentVectorProgramName()` (not on Windows).
+- Not yet tried anywhere: `--shared` libraries, the JNI Invocation API into a native image,
+  FFM downcalls from a native image. That is the spike in PLAN.md.
+
+## KIO side
+
+- Worker = Qt plugin (`KIO::WorkerBase`, KF6) with JSON metadata (protocol `m65`,
+  `maxInstancesPerHost: 1` to keep Dolphin's parallel workers from fighting over the helper).
+- `kioclient ls m65:/`, `kioclient cat m65:/TYPEME` for testing without Dolphin; KIO workers
+  run in `kioworker` processes started per request; logs with `QT_LOGGING_RULES` and
+  `journalctl --user -f`.
+- Previews/thumbnails would read every file over the network: off for `m65:/`.
+- PETSCII: m65fs 0.3.0 has `tools/Petscii.java` (PETSCII to Unicode, both character sets,
+  checked against the real machine). Card file names are FAT/ASCII, so KIO doesn't need it;
+  inside D81 images (m65fs M11, planned) names are PETSCII.
+
+## Related plans: disk images (m65fs M11)
+
+m65fs M11 (`../m65fs/PLAN.md` §2.7) adds D64/D71/D81 images as a NIO provider over any
+`SeekableByteChannel`, also on a file inside the card. Path syntax, decided 2026-11-28: an
+explicit separator, **`x.d81:/FILE`** (`x.d81:/` for the image's directory; `x.d81:FILE`
+accepted as the same), nesting like `m65:/c64/d81/game.d81:/INTRO`; `x.d81` alone is the image
+file. The same form is used in KIO URLs: **`m65:/GAMES/x.d81:/INTRO`** (`:` is allowed in a URL
+path; KIO passes it through).
+
+For m65kio that means:
+
+1. **Write the bridge against NIO `Path`s** (`Files.list`, `readAttributes`, channels), not
+   m65fs-specific calls, so a path inside an image is served by the same code once M11 exists.
+   Files as files (copy, delete, rename a `.d81`) work from day one anyway.
+2. **URL split:** the bridge splits a URL at the same boundary as the command line (a `:`
+   right after a name ending in `.d64`/`.d71`/`.d81`, any case) into "image file on the card"
+   and "path inside it". Ideally that rule lives in m65fs (one implementation for CLI and KIO).
+3. **Dolphin opens images as folders** only if a KIO worker declares itself for the file type,
+   as for zip files (`archiveMimetype` in the worker metadata, plus Dolphin's "Open archives as
+   folders"). D64/D71/D81 have no MIME type in shared-mime-info yet: m65kio would ship one
+   (e.g. `application/x-d81`, by extension and size) and declare it.
+4. **A separate `d81:` protocol** (or `d64:`), using the same M11 provider on local files,
+   would let Dolphin browse local disk images on the PC like zip archives; likely as popular
+   as the card itself.
+5. Writes inside an image on the card: the M11 provider buffers its changes, m65fs writes the
+   whole image (800 KB for a D81) back contiguously on close. Names inside images are PETSCII;
+   M11 maps them to Unicode both ways, KIO sees Unicode.

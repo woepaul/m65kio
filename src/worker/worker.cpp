@@ -5,6 +5,7 @@
 
 #include <KIO/WorkerBase>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QLoggingCategory>
 #include <QMimeDatabase>
 #include <QUrl>
@@ -19,20 +20,20 @@ public:
   M65Worker(const QByteArray &pool, const QByteArray &app) : WorkerBase("m65", pool, app) {}
 
   WorkerResult stat(const QUrl &url) override {
-    return run(url, [&](m65kio::Jvm *j) { return j->stat(this, url.path()); }, [&] {
+    return run("stat", url, [&](m65kio::Jvm *j) { return j->stat(this, url.path()); }, [&] {
       statEntry(m_stat);
     });
   }
 
   WorkerResult listDir(const QUrl &url) override {
-    return run(url, [&](m65kio::Jvm *j) { return j->listDir(this, url.path()); }, [] {});
+    return run("listDir", url, [&](m65kio::Jvm *j) { return j->listDir(this, url.path()); }, [] {});
   }
 
   WorkerResult get(const QUrl &url) override {
     m_name = url.fileName();
     m_mimeSent = false;
     m_processed = 0;
-    return run(url, [&](m65kio::Jvm *j) { return j->get(this, url.path()); }, [&] {
+    return run("get", url, [&](m65kio::Jvm *j) { return j->get(this, url.path()); }, [&] {
       if (!m_mimeSent) mimeType(QMimeDatabase().mimeTypeForFile(m_name, QMimeDatabase::MatchExtension).name());
       data(QByteArray());
     });
@@ -41,13 +42,17 @@ public:
 private:
   // Runs one operation in Java; on success finishes it with done(), else maps the error.
   template <typename Op, typename Done>
-  WorkerResult run(const QUrl &url, Op op, Done done) {
+  WorkerResult run(const char *name, const QUrl &url, Op op, Done done) {
+    QElapsedTimer timer;
+    timer.start();
     QString startError;
     m65kio::Jvm *jvm = m65kio::Jvm::instance(&startError);
     if (!jvm) return WorkerResult::fail(KIO::ERR_WORKER_DEFINED, startError);
     m_errorCode = m65kio::OK;
     m_errorText.clear();
-    if (op(jvm) == m65kio::OK) {
+    const int rc = op(jvm);
+    qCDebug(KIO_M65) << name << url.path() << "rc" << rc << timer.elapsed() << "ms";
+    if (rc == m65kio::OK) {
       done();
       return WorkerResult::pass();
     }

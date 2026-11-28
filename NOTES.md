@@ -138,6 +138,12 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
 - First worker (2026-11-28): `kioclient ls m65:/` on the 16 GB release image 80 ms in all
   (kioworker start, VM 1 ms, image open, listing), `cat` of an 800 KB D81 73 ms, byte-identical
   to `m65.cp`. With HotSpot (`M65KIO_LIB`) the VM starts in 29 ms.
+- On the MEGA65 (R6, wired, helper running, 2026-11-28): `kioclient ls m65:/` 117 ms in all,
+  of which the worker's `listDir` is 45 ms (as `m65.ls /`, 46 ms) and ~70 ms are kioclient and
+  kioworker starting (per kioclient call; Dolphin keeps its worker). `cat` of MEGA65.ROM
+  (128 KB) 245 ms (`m65.cp` 182 ms). Using the remembered address without
+  `Mega65Finder.find`'s check saved nothing measurable. Per-operation times in the log:
+  `QT_LOGGING_RULES=kf.kio.workers.m65.debug=true`, `journalctl --user`.
 - With a non-system prefix (`~/.local`) ECM installs plugins to `lib64/plugins`, not
   `lib64/qt6/plugins`; `QT_PLUGIN_PATH` must name it. kioclient spawns kioworker itself and
   passes its environment on (so `M65_IMAGE`, `QT_PLUGIN_PATH` work); Dolphin would need them

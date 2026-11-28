@@ -6,11 +6,11 @@ logic stays in m65fs (`~/Labs/mega65/m65fs`, Java NIO provider); a native-image 
 makes it callable from the C++ worker.
 
 Status (2026-11-28): spike done; a first read-only worker (`stat`, `listDir`, `get`) works with
-`kioclient` on SD card images (`M65_IMAGE`), not yet tried on the MEGA65 or in Dolphin. Read
+`kioclient` on SD card images (`M65_IMAGE`) and on the real MEGA65; not yet tried in Dolphin. Read
 `NOTES.md` first: m65fs API, the helper's ownership model, timings, native-image lessons and
 this machine's KF6 setup. The worker finds the MEGA65 like the m65 tools
 (`Mega65Finder` in m65fs, not released yet: m65kio builds against m65fs's snapshot, CI from its
-main branch). Next steps: the worker on the real MEGA65; waiting on "busy 1"; writing (`put`,
+main branch). Next steps: waiting on "busy 1"; writing (`put`,
 `mkdir`, `del`, `rename`) with progress; Dolphin.
 
 ## Architecture

@@ -9,7 +9,8 @@ setup): **`NOTES.md`, read it before designing anything.**
 ## Working with the user
 
 - Commit and push only when the user asks ("commit", "commit and push"). Develop on `main`.
-  There is no GitHub remote yet; m65fs is github.com/woepaul/m65fs (`gh` is logged in as woepaul).
+  Repo: github.com/woepaul/m65kio (public, like m65fs at github.com/woepaul/m65fs; `gh` is
+  logged in as woepaul).
 - Answers short and concrete; a recommendation rather than a list of options. Measure before
   optimising (the user likes numbers: "time it").
 - The user cares about size: no bloat in native images (a 5.8 MB charset table was rejected;

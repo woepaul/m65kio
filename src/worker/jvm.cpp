@@ -57,8 +57,14 @@ using CreateJavaVM = jint(JNICALL *)(JavaVM **, void **, void *);
 
 } // namespace
 
+namespace {
+Jvm *started = nullptr;
+}
+
+Jvm *Jvm::existing() { return started; }
+
 Jvm *Jvm::instance(QString *error) {
-  static Jvm *jvm = nullptr;
+  Jvm *&jvm = started;
   static QString startError;
   if (!jvm && startError.isEmpty()) {
     auto *j = new Jvm;
@@ -125,7 +131,8 @@ bool Jvm::start(QString *error) {
   m_del = m_env->GetStaticMethodID(m_bridge, "del", "(JLjava/lang/String;Z)I");
   m_rename = m_env->GetStaticMethodID(m_bridge, "rename", "(JLjava/lang/String;Ljava/lang/String;Z)I");
   m_setMtime = m_env->GetStaticMethodID(m_bridge, "setModificationTime", "(JLjava/lang/String;J)I");
-  if (!m_stat || !m_listDir || !m_get || !m_put || !m_mkdir || !m_del || !m_rename || !m_setMtime)
+  m_release = m_env->GetStaticMethodID(m_bridge, "release", "(J)I");
+  if (!m_stat || !m_listDir || !m_get || !m_put || !m_mkdir || !m_del || !m_rename || !m_setMtime || !m_release)
     return fail("methods not found");
 
   const JNINativeMethod natives[] = {

@@ -163,6 +163,15 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
 - A listing must start with a "." entry describing the folder itself (with `UDS_ACCESS`):
   without it, Dolphin refused drops into an empty folder opened directly (no item for the
   folder, so not writable); KIO then adds a bare "." of its own.
+- Sessions kept between operations (2026-11-28): `Ops` keeps the open `Mega65FileSystem`
+  (with its directory and FAT caches); after each operation the worker calls
+  `setTimeoutSpecialCommand(1, "release")`, and KIO calls `special("release")` after a second
+  without commands (also `closeConnection()` and the end of `dispatchLoop`). Measured in
+  Dolphin on the MEGA65: `stat` 0 ms within a burst (was 17-72 ms, a new session and path walk
+  each), first data of a put after 4 ms (was ~90 ms), 18 small files copied in 1.0 s; released
+  1.0 s after the last operation, and `m65.ls` right after works (no "busy"). A read-only
+  session is reopened writable for a write; errors that may mean a broken session (cannot
+  connect/read, internal, cancelled) close it, plain answers ("does not exist") keep it.
 - With a non-system prefix (`~/.local`) ECM installs plugins to `lib64/plugins`, not
   `lib64/qt6/plugins`; `QT_PLUGIN_PATH` must name it. kioclient spawns kioworker itself and
   passes its environment on (so `M65_IMAGE`, `QT_PLUGIN_PATH` work); Dolphin would need them

@@ -58,6 +58,11 @@ public:
   int setModificationTime(Receiver *r, const QString &path, qint64 mtime) {
     return call(m_setMtime, r, path, mtime);
   }
+  // Closes the session the operations keep open (Bridge.release).
+  int release(Receiver *r) { return call(m_release, r); }
+
+  // The VM if it was started already (no start), else nullptr.
+  static Jvm *existing();
 
 private:
   Jvm() = default;
@@ -90,6 +95,7 @@ private:
   jmethodID m_del = nullptr;
   jmethodID m_rename = nullptr;
   jmethodID m_setMtime = nullptr;
+  jmethodID m_release = nullptr;
 };
 
 } // namespace m65kio

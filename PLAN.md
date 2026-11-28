@@ -11,9 +11,10 @@ real MEGA65, browsed in Dolphin by the user) and writes (`put` streamed to the c
 `NOTES.md` first: m65fs API, the helper's ownership model, timings, native-image lessons and
 this machine's KF6 setup. The worker finds the MEGA65 like the m65 tools
 (`Mega65Finder` in m65fs, not released yet: m65kio builds against m65fs's snapshot, CI from its
-main branch). Next steps: writing on the MEGA65 in Dolphin
-(progress, cancel); sessions kept open briefly for many small operations (deleting a folder
-costs one session per file).
+main branch). Sessions are kept for a second between
+operations (KIO timeout special command). Next steps: disk images (`d81:` etc., after m65fs
+M11), a system install for Dolphin without `QT_PLUGIN_PATH`, an m65fs release (0.4.0) so
+m65kio builds against a release again.
 
 ## Architecture
 
@@ -68,10 +69,10 @@ Dolphin ── KIO ── kioworker process
 
 ## Points to get right
 
-1. **Session per operation** (or closed after a few seconds idle), not one for the worker's
-   lifetime: an open session locks the helper, and every `m65.*` command in a terminal would
-   get "busy" while Dolphin shows the card. m65fs reuses the running helper, so a session costs
-   about 40 ms.
+1. **Session per burst of operations**, closed after 1 s without commands (done), not one for
+   the worker's lifetime: an open session locks the helper, and every `m65.*` command in a
+   terminal would get "busy" while Dolphin shows the card. m65fs reuses the running helper, so
+   a new session costs about 40 ms.
 2. **Several workers:** Dolphin starts workers in parallel (listing, copying, previews), i.e.
    several sessions from the same computer, which the helper answers with "busy 1".
    `maxInstancesPerHost: 1` in the protocol metadata; in the bridge, wait and retry briefly on

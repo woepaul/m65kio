@@ -83,8 +83,20 @@ public final class Bridge {
     return run(ctx, () -> ops().setModificationTime(path, mtime));
   }
 
+  /**
+   * Closes the session kept open between operations; the worker calls it after a second without
+   * commands (KIO's timeout special command), so other clients can use the MEGA65 again.
+   */
+  public static int release(long ctx) {
+    OPS.release();
+    return OK;
+  }
+
+  /** The operations of this worker process, with the session they share. */
+  private static final Ops OPS = new Ops(CardSource.fromEnvironment());
+
   private static Ops ops() {
-    return new Ops(CardSource.fromEnvironment());
+    return OPS;
   }
 
   @FunctionalInterface
@@ -98,6 +110,9 @@ public final class Bridge {
       return OK;
     } catch (Throwable e) {
       int code = code(e);
+      if (code == CANNOT_CONNECT || code == CANNOT_READ || code == INTERNAL || code == CANCELLED) {
+        OPS.release();  // the session may be broken or half-way through something: start afresh
+      }
       Callbacks.error(ctx, code, message(e));
       return code;
     }

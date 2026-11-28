@@ -77,7 +77,25 @@ public:
     });
   }
 
+  // After a second without commands (KIO's timeout special command, set after each operation)
+  // the session is closed, so the m65 tools can use the MEGA65 again.
+  WorkerResult special(const QByteArray &data) override {
+    if (data == "release") release();
+    return WorkerResult::pass();
+  }
+
+  void closeConnection() override { release(); }
+
+  void release() {
+    if (m65kio::Jvm *jvm = m65kio::Jvm::existing()) {
+      jvm->release(this);
+      qCDebug(KIO_M65) << "session released";
+    }
+  }
+
 private:
+  static constexpr int RELEASE_AFTER_SECONDS = 1;
+
   static QString path(const QUrl &url) {
     const QString p = url.path();
     return p.isEmpty() ? QStringLiteral("/") : p;
@@ -95,6 +113,7 @@ private:
     m_errorCode = m65kio::OK;
     m_errorText.clear();
     const int rc = op(jvm);
+    setTimeoutSpecialCommand(RELEASE_AFTER_SECONDS, QByteArrayLiteral("release"));
     qCDebug(KIO_M65) << name << url.path() << "rc" << rc << timer.elapsed() << "ms";
     if (rc == m65kio::OK) {
       done();
@@ -195,6 +214,7 @@ extern "C" Q_DECL_EXPORT int kdemain(int argc, char **argv) {
   }
   M65Worker worker(argv[2], argv[3]);
   worker.dispatchLoop();
+  worker.release();
   return 0;
 }
 

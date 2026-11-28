@@ -12,7 +12,8 @@
         { "name": "mkdir", "parameterTypes": ["long", "java.lang.String"] },
         { "name": "del", "parameterTypes": ["long", "java.lang.String", "boolean"] },
         { "name": "rename", "parameterTypes": ["long", "java.lang.String", "java.lang.String", "boolean"] },
-        { "name": "setModificationTime", "parameterTypes": ["long", "java.lang.String", "long"] }
+        { "name": "setModificationTime", "parameterTypes": ["long", "java.lang.String", "long"] },
+        { "name": "release", "parameterTypes": ["long"] }
       ]
     },
     {

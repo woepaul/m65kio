@@ -55,17 +55,25 @@ class OpsTest {
     }
   }
 
-  private static Ops ops() {
-    return new Ops(write -> Mega65FileSystem.openImage(image, Map.of("readOnly", !write)));
+  final List<Boolean> opened = new ArrayList<>();  // one entry per session opened: writable?
+  Ops ops = new Ops(write -> {
+    opened.add(write);
+    return Mega65FileSystem.openImage(image, Map.of("readOnly", !write));
+  });
+
+  private Ops ops() {
+    return ops;
   }
 
-  private static String read(String path) throws IOException {
+  private String read(String path) throws IOException {
+    ops.release();
     try (var fs = Mega65FileSystem.openImage(image, Map.of("readOnly", true))) {
       return Files.readString(fs.getPath(path));
     }
   }
 
-  private static boolean exists(String path) throws IOException {
+  private boolean exists(String path) throws IOException {
+    ops.release();
     try (var fs = Mega65FileSystem.openImage(image, Map.of("readOnly", true))) {
       return Files.exists(fs.getPath(path));
     }
@@ -237,5 +245,23 @@ class OpsTest {
     ops().rename("/REN/b.txt", "/GAMES/moved.txt", false);  // other directory
     assertEquals("a", read("/GAMES/MOVED.TXT"));
     assertFalse(exists("/REN/b.txt"));
+  }
+
+  @Test
+  void sessionIsKeptBetweenOperations() throws IOException {
+    var r = new Recorder();
+    ops().stat("/", r);
+    ops().stat("/GAMES", r);
+    ops().listDir("/GAMES", r);
+    assertThrows(NoSuchFileException.class, () -> ops().stat("/NOPE", r));  // answers keep it
+    assertEquals(List.of(false), opened);
+    ops().mkdir("/S");  // a write: reopened writable
+    ops().stat("/S", r);
+    assertEquals(List.of(false, true), opened);
+    assertTrue(ops.hasSession());
+    ops.release();
+    assertFalse(ops.hasSession());
+    ops().stat("/S", r);
+    assertEquals(List.of(false, true, false), opened);
   }
 }

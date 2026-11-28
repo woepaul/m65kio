@@ -1,5 +1,6 @@
 package io.github.paw.m65kio;
 
+import io.github.paw.m65fs.nio.Mega65FileSystem;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.ReadableByteChannel;
@@ -11,11 +12,13 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.concurrent.TimeUnit;
 
-
 /**
- * The KIO operations on the card, written against NIO paths. Each operation opens the card,
- * does its work and closes it again, so the MEGA65's helper is free for other clients (the m65
- * tools) in between. Errors are exceptions; {@link Bridge} maps them to KIO errors.
+ * The KIO operations on the card, written against NIO paths. The session (the open file system,
+ * with its directory and FAT caches) stays open between operations, until {@link #release()}:
+ * the worker releases it after a second without commands, so the MEGA65's helper is free again
+ * for other clients (the m65 tools) soon, while a burst of operations (Dolphin stats the whole
+ * path on every drag event, KIO deletes a folder file by file) shares one session. Errors are
+ * exceptions; {@link Bridge} maps them to KIO errors.
  */
 final class Ops {
 
@@ -23,53 +26,80 @@ final class Ops {
   static final int BLOCK = 64 * 1024;
 
   private final CardSource source;
+  private Mega65FileSystem session;
+  private boolean writable;
 
   Ops(CardSource source) {
     this.source = source;
   }
 
-  void stat(String path, Sink sink) throws IOException {
-    try (var fs = source.open(false)) {
-      var p = fs.getPath(normalize(path));
-      var a = Files.readAttributes(p, BasicFileAttributes.class);
-      sink.statEntry(name(p), a.size(), mtime(a), a.isDirectory());
+  /** The open session, opened (or reopened writable) if needed. */
+  private Mega65FileSystem session(boolean write) throws IOException {
+    if (session != null && session.isOpen() && (writable || !write)) {
+      return session;
+    }
+    release();
+    session = source.open(write);
+    writable = write;
+    return session;
+  }
+
+  /** Closes the session, if one is open (the helper keeps running for the next one). */
+  void release() {
+    if (session != null) {
+      try {
+        session.close();
+      } catch (IOException _) {
+        // the next operation opens a new one
+      }
+      session = null;
     }
   }
 
+  /** Whether a session is open (for tests). */
+  boolean hasSession() {
+    return session != null && session.isOpen();
+  }
+
+  void stat(String path, Sink sink) throws IOException {
+    var fs = session(false);
+    var p = fs.getPath(normalize(path));
+    var a = Files.readAttributes(p, BasicFileAttributes.class);
+    sink.statEntry(name(p), a.size(), mtime(a), a.isDirectory());
+  }
+
   void listDir(String path, Sink sink) throws IOException {
-    try (var fs = source.open(false)) {
-      var dir = fs.getPath(normalize(path));
-      if (!Files.isDirectory(dir)) {
-        Files.readAttributes(dir, BasicFileAttributes.class); // NoSuchFileException if missing
-        throw new NotDirectoryException(path);
-      }
-      // "." first: the directory itself, from which KIO clients (Dolphin) learn that it is
-      // writable, also when it is empty or opened directly by URL
-      var self = Files.readAttributes(dir, BasicFileAttributes.class);
-      sink.listEntry(".", 0, mtime(self), true);
-      try (var s = Files.newDirectoryStream(dir)) {
-        for (var p : s) {
-          var a = Files.readAttributes(p, BasicFileAttributes.class);
-          sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), a.isDirectory());
-        }
+    var fs = session(false);
+    var dir = fs.getPath(normalize(path));
+    if (!Files.isDirectory(dir)) {
+      Files.readAttributes(dir, BasicFileAttributes.class); // NoSuchFileException if missing
+      throw new NotDirectoryException(path);
+    }
+    // "." first: the directory itself, from which KIO clients (Dolphin) learn that it is
+    // writable, also when it is empty or opened directly by URL
+    var self = Files.readAttributes(dir, BasicFileAttributes.class);
+    sink.listEntry(".", 0, mtime(self), true);
+    try (var s = Files.newDirectoryStream(dir)) {
+      for (var p : s) {
+        var a = Files.readAttributes(p, BasicFileAttributes.class);
+        sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), a.isDirectory());
       }
     }
   }
 
   void get(String path, Sink sink) throws IOException {
-    try (var fs = source.open(false)) {
-      var p = fs.getPath(normalize(path));
-      var a = Files.readAttributes(p, BasicFileAttributes.class);
-      if (a.isDirectory()) {
-        throw new IsDirectoryException(path);
-      }
-      sink.totalSize(a.size());
-      var buf = new byte[BLOCK];
-      try (var in = Files.newInputStream(p)) {
-        int n;
-        while ((n = in.readNBytes(buf, 0, buf.length)) > 0) {
-          sink.data(buf, n);
-        }
+    var fs = session(false);
+    var p = fs.getPath(normalize(path));
+    var a = Files.readAttributes(p, BasicFileAttributes.class);
+    if (a.isDirectory()) {
+      throw new IsDirectoryException(path);
+    }
+    sink.totalSize(a.size());
+    var buf = new byte[BLOCK];
+    try (var in = Files.newInputStream(p)) {
+      int n;
+      while ((n = in.readNBytes(buf, 0, buf.length)) > 0) {
+        sink.data(buf, n);
       }
     }
   }
@@ -83,17 +113,16 @@ final class Ops {
    * @param mtime the file's modification time to set (seconds), or a negative number for now
    */
   void put(String path, boolean overwrite, long mtime, Sink sink) throws IOException {
-    try (var fs = source.open(true)) {
-      var p = fs.getPath(path);
-      if (Files.exists(p)) {
-        if (Files.isDirectory(p) || !overwrite) {
-          throw new AlreadyExistsException(path, Files.isDirectory(p));
-        }
+    var fs = session(true);
+    var p = fs.getPath(path);
+    if (Files.exists(p)) {
+      if (Files.isDirectory(p) || !overwrite) {
+        throw new AlreadyExistsException(path, Files.isDirectory(p));
       }
-      fs.write(p, new SinkChannel(sink), -1);
-      if (mtime >= 0) {
-        Files.setLastModifiedTime(p, FileTime.from(mtime, TimeUnit.SECONDS));
-      }
+    }
+    fs.write(p, new SinkChannel(sink), -1);
+    if (mtime >= 0) {
+      Files.setLastModifiedTime(p, FileTime.from(mtime, TimeUnit.SECONDS));
     }
   }
 
@@ -136,48 +165,44 @@ final class Ops {
   }
 
   void mkdir(String path) throws IOException {
-    try (var fs = source.open(true)) {
-      var p = fs.getPath(path);
-      if (Files.exists(p)) {
-        throw new AlreadyExistsException(path, Files.isDirectory(p));
-      }
-      Files.createDirectory(p);
+    var fs = session(true);
+    var p = fs.getPath(path);
+    if (Files.exists(p)) {
+      throw new AlreadyExistsException(path, Files.isDirectory(p));
     }
+    Files.createDirectory(p);
   }
 
   /** Deletes a file, or an empty directory (KIO deletes the contents first). */
   void del(String path, boolean isFile) throws IOException {
-    try (var fs = source.open(true)) {
-      var p = fs.getPath(path);
-      var a = Files.readAttributes(p, BasicFileAttributes.class);
-      if (isFile && a.isDirectory()) {
-        throw new IsDirectoryException(path);
-      }
-      Files.delete(p);
+    var fs = session(true);
+    var p = fs.getPath(path);
+    var a = Files.readAttributes(p, BasicFileAttributes.class);
+    if (isFile && a.isDirectory()) {
+      throw new IsDirectoryException(path);
     }
+    Files.delete(p);
   }
 
   void rename(String from, String to, boolean overwrite) throws IOException {
-    try (var fs = source.open(true)) {
-      var src = fs.getPath(from);
-      var dst = fs.getPath(to);
-      Files.readAttributes(src, BasicFileAttributes.class); // NoSuchFileException if missing
-      // (names are case-insensitive: "a" -> "A" is the same file, not a conflict)
-      if (Files.exists(dst) && !Files.isSameFile(src, dst)) {
-        if (!overwrite || Files.isDirectory(dst)) {
-          throw new AlreadyExistsException(to, Files.isDirectory(dst));
-        }
-        Files.move(src, dst, StandardCopyOption.REPLACE_EXISTING);
-      } else {
-        Files.move(src, dst);
+    var fs = session(true);
+    var src = fs.getPath(from);
+    var dst = fs.getPath(to);
+    Files.readAttributes(src, BasicFileAttributes.class); // NoSuchFileException if missing
+    // (names are case-insensitive: "a" -> "A" is the same file, not a conflict)
+    if (Files.exists(dst) && !Files.isSameFile(src, dst)) {
+      if (!overwrite || Files.isDirectory(dst)) {
+        throw new AlreadyExistsException(to, Files.isDirectory(dst));
       }
+      Files.move(src, dst, StandardCopyOption.REPLACE_EXISTING);
+    } else {
+      Files.move(src, dst);
     }
   }
 
   void setModificationTime(String path, long mtime) throws IOException {
-    try (var fs = source.open(true)) {
-      Files.setLastModifiedTime(fs.getPath(path), FileTime.from(mtime, TimeUnit.SECONDS));
-    }
+    var fs = session(true);
+    Files.setLastModifiedTime(fs.getPath(path), FileTime.from(mtime, TimeUnit.SECONDS));
   }
 
   private static String normalize(String path) {

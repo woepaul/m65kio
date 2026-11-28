@@ -80,6 +80,23 @@ With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses, already i
 3. Both in the same process; size of the library, start time, isolate handling.
 4. A tiny C test program first, then the C++ worker with CMake and KF6.
 
+## Deliverables, in order
+
+1. **Spike** (above): JNI entry + FFM callbacks in a `native-image --shared` library.
+2. **`m65:` worker:** the MEGA65's SD card (stat, list, get, put, mkdir, del, rename), with the
+   session strategy and progress above. Needs the m65fs library API for finding the MEGA65
+   (`NOTES.md`, "Needed from m65fs").
+3. **Into disk images on the card:** `m65:/GAMES/x.d81:/INTRO`, once m65fs has M11
+   (D64/D71/D81 provider, `../m65fs/PLAN.md` §2.7). The bridge is written against NIO `Path`s
+   from the start, so this is mostly the URL split plus Dolphin's "open as folder"
+   (`NOTES.md`, "Related plans").
+4. **`d81:`, `d64:`, `d71:` protocols for local disk images:** the same worker plugin and the
+   same M11 provider, opened on a local file instead of a channel into the card. Dolphin then
+   browses local D64/D81 collections like zip archives: copy single programs out, drop files
+   in. No MEGA65, network or helper involved, so it is easy to test and useful to everyone with
+   disk images. Needs a MIME type per format (shipped by m65kio, by extension and size) and
+   `archiveMimetype` in the worker metadata. Depends on M11.
+
 ## Licence
 
 m65fs is GPL-3.0; KIO is LGPL. The worker can be GPL-3.0.

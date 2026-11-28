@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the shared library target/native/libm65fs.so (with libm65fs.h and graal_isolate.h) with
 # GraalVM native-image, from the bridge jar and m65fs (its jar from ~/.m2, see pom.xml), then
-# compiles and runs the C smoke test (src/test/c/smoke.c: JNI in, FFM callbacks out) against it
+# compiles and runs the C smoke test (src/test/c/smoke.c: JNI in, JNI native-method callbacks out) against it
 # and against HotSpot's libjvm.so.
 #
 #   tools/build-native.sh [native-image options]

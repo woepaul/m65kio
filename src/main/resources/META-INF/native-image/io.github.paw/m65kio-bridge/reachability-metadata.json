@@ -5,16 +5,19 @@
       "jniAccessible": true,
       "methods": [
         { "name": "m65fsInstalled", "parameterTypes": [] },
-        { "name": "spikeList", "parameterTypes": ["long", "long", "java.lang.String"] },
-        { "name": "spikeTicks", "parameterTypes": ["long", "long", "int"] }
+        { "name": "spikeList", "parameterTypes": ["long", "java.lang.String"] },
+        { "name": "spikeTicks", "parameterTypes": ["long", "int"] }
+      ]
+    },
+    {
+      "type": "io.github.paw.m65kio.Callbacks",
+      "jniAccessible": true,
+      "methods": [
+        { "name": "data", "parameterTypes": ["long", "byte[]", "int"] },
+        { "name": "listEntry", "parameterTypes": ["long", "java.lang.String", "long", "boolean"] },
+        { "name": "finished", "parameterTypes": ["long"] },
+        { "name": "tick", "parameterTypes": ["long"] }
       ]
     }
-  ],
-  "foreign": {
-    "downcalls": [
-      { "returnType": "void", "parameterTypes": ["void*", "void*", "size_t"] },
-      { "returnType": "void", "parameterTypes": ["void*", "void*", "long long", "int"] },
-      { "returnType": "void", "parameterTypes": ["void*"] }
-    ]
-  }
+  ]
 }

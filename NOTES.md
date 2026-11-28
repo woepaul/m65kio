@@ -117,17 +117,15 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
   `$GRAALVM_HOME/include`). Metadata: `reflection` entry with `"jniAccessible": true` and the
   `methods`; a missing one gives `MissingJNIRegistrationError` (to list them:
   `--exact-reachability-metadata -XX:MissingRegistrationReportingMode=Warn`).
-- FFM downcalls to function pointers handed over by C work in the `--shared` image
-  (`Callbacks.java`): `MemorySegment.ofAddress(table)`, address-less handles
-  `Linker.downcallHandle(descriptor)` invoked with the function pointer first, each signature
-  under `foreign.downcalls` (`void*`, `size_t`, `long long`, `int`, return `void`), and
-  `--enable-native-access=ALL-UNNAMED` in `native-image.properties` (class path build). On
-  HotSpot via JNI, pass `--enable-native-access=ALL-UNNAMED` as a `JavaVMOption`.
-- Cost in the image: an FFM downcall ~2.7 us (HotSpot 10 ns), the same whether the handle is
-  bound to the address or not; `--initialize-at-build-time` for the class holding the handles
-  fails (NPE in the builder: downcall handles can't go into the image heap). FFM support adds
-  ~3 MB (13 -> 16 MB). If either ever matters: native-image's own C interface
-  (`@InvokeCFunctionPointer`, GraalVM SDK, image only) would be the alternative.
+- Callbacks into C: JNI `native` methods (`Callbacks.java`) that the C side binds with
+  `RegisterNatives` (after `FindClass`; the class and its methods `jniAccessible` in the
+  metadata). In the image an empty callback costs 11 ns (HotSpot 5 ns); no extra options, no
+  native-access warning on HotSpot.
+- FFM tried first and dropped: downcalls to function pointers handed over by C work in the
+  image (address-less `Linker.downcallHandle(descriptor)`, `foreign.downcalls` metadata,
+  `--enable-native-access=ALL-UNNAMED`), but cost ~2.7 us per call (HotSpot 10 ns) and FFM
+  support adds ~3 MB (13.7 -> 16 MB). `--initialize-at-build-time` for the class holding the
+  handles fails (NPE in the builder: downcall handles can't go into the image heap).
 
 ## KIO side
 

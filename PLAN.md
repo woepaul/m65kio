@@ -21,7 +21,7 @@ Dolphin ── KIO ── kioworker process
                           │  m65Call(op, args, callbacks)
                           ▼
                     m65fs: Mega65FileSystem (NIO), RemoteSdSession, helper on the MEGA65
-                          │  callbacks into the worker via FFM downcalls
+                          │  callbacks into the worker: JNI native methods (RegisterNatives)
                           ▼
                     shim functions: data(), listEntry(), statEntry(), dataReq(), error(), finished()
 ```
@@ -33,9 +33,13 @@ Dolphin ── KIO ── kioworker process
   (`"jniAccessible": true`). No `@CEntryPoint`, no GraalVM SDK dependency. The same C++ works
   with a normal HotSpot JVM (`libjvm.so`, plus `-Djava.class.path=…`), so the Java side can be
   developed and debugged in the IDE (both checked 2026-11-28 with `src/test/c/smoke.c`).
-- **Everything else: FFM.** The shim passes a table of C functions wrapping `WorkerBase`
-  (`data`, `listEntry`, `statEntry`, `dataReq`, `error`, `finished`, `processedSize`, …);
-  Java calls them through FFM downcalls with `MemorySegment`s. No KIO logic in C++.
+- **Callbacks: JNI too, no FFM.** The Java callbacks (`data`, `listEntry`, `statEntry`,
+  `dataReq`, `error`, `finished`, `processedSize`, …) are `native` methods of `Callbacks`; the
+  shim binds its functions wrapping `WorkerBase` to them with `RegisterNatives` after
+  `JNI_CreateJavaVM`, and every call passes the `WorkerBase*` back as a `long`. Strings arrive
+  as `jstring` (`GetStringChars`, UTF-16, straight into a `QString`), data as `jbyteArray`.
+  No KIO logic in C++. (FFM downcalls were tried first: 2.7 us per call in the image, +3 MB,
+  extra metadata; JNI natives: 11 ns, nothing extra.)
 - KIO workers are single threaded: the thread that calls `m65Call` is attached to the VM, the
   callbacks run on the same thread.
 
@@ -86,22 +90,18 @@ With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses, already i
 1. ~~JNI Invocation API in a `native-image --shared` library: `JNI_CreateJavaVM`, find a class,
    call a static method; what the JNI configuration needs.~~ Works (2026-11-28, the smoke test
    in `tools/build-native.sh`): one `reflection` entry with `jniAccessible` and `methods`.
-2. ~~FFM downcalls through function pointers obtained at run time (handed over by C), registered
-   at build time (reachability metadata, "foreign").~~ Works (2026-11-28): C passes a table of
-   function pointers and a context pointer as `jlong`s, Java calls them through address-less
-   downcall handles (`Linker.downcallHandle(FunctionDescriptor)`, one per signature, listed under
-   `foreign.downcalls`); `--enable-native-access=ALL-UNNAMED` in the bridge's
-   `native-image.properties`.
+2. ~~Callbacks from Java into the worker.~~ Works (2026-11-28) with JNI: `native` methods bound
+   by the C side with `RegisterNatives`, listed `jniAccessible` in the metadata. (FFM downcalls
+   through a table of function pointers worked too, but cost 2.7 us per call and 3 MB; dropped.)
 3. ~~Both in the same process; size of the library, start time, isolate handling.~~ Measured
    (`src/test/c/smoke.c`, x86-64): `JNI_CreateJavaVM` 1 ms (HotSpot 26 ms); first call with
-   callbacks 1 ms (HotSpot 35 ms), then 0.1 ms; an empty callback 2.7 us (HotSpot 10 ns; fine
-   next to 20 ms network round trips); library 16 MB (13 MB without FFM: FFM support costs
-   ~3 MB). No isolate handling needed: `JNI_CreateJavaVM` creates the isolate.
+   callbacks 0.1 ms (HotSpot 1 ms); an empty callback 11 ns (HotSpot 5 ns); library 13.7 MB.
+   No isolate handling needed: `JNI_CreateJavaVM` creates the isolate.
 4. A tiny C test program first, then the C++ worker with CMake and KF6.
 
 ## Deliverables, in order
 
-1. **Spike** (above): JNI entry + FFM callbacks in a `native-image --shared` library.
+1. **Spike** (above): JNI entry and JNI callbacks in a `native-image --shared` library (done).
 2. **`m65:` worker:** the MEGA65's SD card (stat, list, get, put, mkdir, del, rename), with the
    session strategy and progress above. Needs the m65fs library API for finding the MEGA65
    (`NOTES.md`, "Needed from m65fs").

@@ -91,7 +91,10 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
    else `Mega65Locator.discover(3 s)` (waits for the beacon, sent once a second; prefers wired)
    and remember the result. Move this into the library (e.g. `transport`), keep the CLI using it,
    so m65kio and the CLI share the cache file.
-2. Possibly: wait-and-retry on busy 1 as an option (the CLI wants no waiting).
+2. Wait-and-retry on busy 1: done in m65kio itself (`CardSource.Machine`, up to 10 s).
+3. **Done (m65fs "Unreleased"): streaming writes, `Mega65FileSystem.write(path, channel,
+   size)`** (size -1: unknown), straight to the card as the data arrives; a failing source
+   leaves the card unchanged.
 
 ## native-image lessons from m65fs
 
@@ -144,6 +147,22 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
   (128 KB) 245 ms (`m65.cp` 182 ms). Using the remembered address without
   `Mega65Finder.find`'s check saved nothing measurable. Per-operation times in the log:
   `QT_LOGGING_RULES=kf.kio.workers.m65.debug=true`, `journalctl --user`.
+- Writing: KIO `put` pulls blocks with `dataReq()`/`readData()` (Java: `Callbacks.readData`,
+  empty array = end, null = error or `wasKilled()`), and they go straight to the card (m65fs
+  `write(path, channel, -1)`, streaming). Why: in a copy's data pump KIO shows only the *get*
+  side's progress ("Progress info depends on get", `FileCopyJob`), the put worker's
+  `processedSize` is not connected, and `put` gets no `size` metadata. The pump is
+  flow-controlled (the get job is suspended until the put asks for the next block), so writing
+  while the data arrives makes the bar follow the real transfer. Buffering first (m65fs write
+  channels write on close) showed 100 % at once, then stood still. Finding the largest free run
+  instead takes 29 s on the user's 28 GB card (`m65.df --contiguous`), so m65fs streams into
+  the free run at the allocation hint, checked as it goes. KIO kills a cancelled job's worker
+  with SIGTERM and gives it 5 s (`wasKilled()`); the write then fails and the card is unchanged.
+  The source mtime arrives as metadata `modified` (ISO). Deleting a folder: KIO lists it and
+  calls `del` per file, then per folder (one session each).
+- A listing must start with a "." entry describing the folder itself (with `UDS_ACCESS`):
+  without it, Dolphin refused drops into an empty folder opened directly (no item for the
+  folder, so not writable); KIO then adds a bare "." of its own.
 - With a non-system prefix (`~/.local`) ECM installs plugins to `lib64/plugins`, not
   `lib64/qt6/plugins`; `QT_PLUGIN_PATH` must name it. kioclient spawns kioworker itself and
   passes its environment on (so `M65_IMAGE`, `QT_PLUGIN_PATH` work); Dolphin would need them

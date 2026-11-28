@@ -7,7 +7,12 @@
         { "name": "m65fsInstalled", "parameterTypes": [] },
         { "name": "stat", "parameterTypes": ["long", "java.lang.String"] },
         { "name": "listDir", "parameterTypes": ["long", "java.lang.String"] },
-        { "name": "get", "parameterTypes": ["long", "java.lang.String"] }
+        { "name": "get", "parameterTypes": ["long", "java.lang.String"] },
+        { "name": "put", "parameterTypes": ["long", "java.lang.String", "boolean", "long"] },
+        { "name": "mkdir", "parameterTypes": ["long", "java.lang.String"] },
+        { "name": "del", "parameterTypes": ["long", "java.lang.String", "boolean"] },
+        { "name": "rename", "parameterTypes": ["long", "java.lang.String", "java.lang.String", "boolean"] },
+        { "name": "setModificationTime", "parameterTypes": ["long", "java.lang.String", "long"] }
       ]
     },
     {
@@ -18,6 +23,7 @@
         { "name": "statEntry", "parameterTypes": ["long", "java.lang.String", "long", "long", "boolean"] },
         { "name": "totalSize", "parameterTypes": ["long", "long"] },
         { "name": "data", "parameterTypes": ["long", "byte[]", "int"] },
+        { "name": "readData", "parameterTypes": ["long"] },
         { "name": "error", "parameterTypes": ["long", "int", "java.lang.String"] }
       ]
     }

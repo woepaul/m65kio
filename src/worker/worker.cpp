@@ -5,6 +5,7 @@
 
 #include <KIO/WorkerBase>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QLoggingCategory>
 #include <QMimeDatabase>
@@ -20,29 +21,72 @@ public:
   M65Worker(const QByteArray &pool, const QByteArray &app) : WorkerBase("m65", pool, app) {}
 
   WorkerResult stat(const QUrl &url) override {
-    return run("stat", url, [&](m65kio::Jvm *j) { return j->stat(this, url.path()); }, [&] {
+    return run("stat", url, [&](m65kio::Jvm *j) { return j->stat(this, path(url)); }, [&] {
       statEntry(m_stat);
     });
   }
 
   WorkerResult listDir(const QUrl &url) override {
-    return run("listDir", url, [&](m65kio::Jvm *j) { return j->listDir(this, url.path()); }, [] {});
+    return run("listDir", url, [&](m65kio::Jvm *j) { return j->listDir(this, path(url)); });
   }
 
   WorkerResult get(const QUrl &url) override {
     m_name = url.fileName();
     m_mimeSent = false;
     m_processed = 0;
-    return run("get", url, [&](m65kio::Jvm *j) { return j->get(this, url.path()); }, [&] {
+    return run("get", url, [&](m65kio::Jvm *j) { return j->get(this, path(url)); }, [&] {
       if (!m_mimeSent) mimeType(QMimeDatabase().mimeTypeForFile(m_name, QMimeDatabase::MatchExtension).name());
       data(QByteArray());
     });
   }
 
+  // Streamed to the card as the data arrives (m65fs), so KIO's progress, which follows the data
+  // handed over, shows the real transfer. Resume is not supported (no canResume()).
+  WorkerResult put(const QUrl &url, int, KIO::JobFlags flags) override {
+    const QDateTime modified = QDateTime::fromString(metaData(QStringLiteral("modified")), Qt::ISODate);
+    const qint64 mtime = modified.isValid() ? modified.toSecsSinceEpoch() : -1;
+    m_putTimer.start();
+    m_firstData = -1;
+    m_received = 0;
+    WorkerResult result = run("put", url, [&](m65kio::Jvm *j) {
+      return j->put(this, path(url), flags & KIO::Overwrite, mtime);
+    });
+    const qint64 ms = m_putTimer.elapsed();
+    qCDebug(KIO_M65) << "put" << url.path() << m_received << "bytes: first data after" << m_firstData << "ms, all in"
+                     << ms << "ms," << (ms > m_firstData && m_firstData >= 0 ? m_received / (ms - m_firstData) : 0) << "KB/s";
+    return result;
+  }
+
+  WorkerResult mkdir(const QUrl &url, int) override {
+    return run("mkdir", url, [&](m65kio::Jvm *j) { return j->mkdir(this, path(url)); });
+  }
+
+  WorkerResult del(const QUrl &url, bool isFile) override {
+    return run("del", url, [&](m65kio::Jvm *j) { return j->del(this, path(url), isFile); });
+  }
+
+  WorkerResult rename(const QUrl &src, const QUrl &dest, KIO::JobFlags flags) override {
+    return run("rename", dest, [&](m65kio::Jvm *j) {
+      return j->rename(this, path(src), path(dest), flags & KIO::Overwrite);
+    });
+  }
+
+  WorkerResult setModificationTime(const QUrl &url, const QDateTime &mtime) override {
+    return run("setModificationTime", url, [&](m65kio::Jvm *j) {
+      return j->setModificationTime(this, path(url), mtime.toSecsSinceEpoch());
+    });
+  }
+
 private:
-  // Runs one operation in Java; on success finishes it with done(), else maps the error.
-  template <typename Op, typename Done>
-  WorkerResult run(const char *name, const QUrl &url, Op op, Done done) {
+  static QString path(const QUrl &url) {
+    const QString p = url.path();
+    return p.isEmpty() ? QStringLiteral("/") : p;
+  }
+
+  // Runs one operation in Java; on success finishes it with done(), else maps the error (texts
+  // that name a file name `url`).
+  template <typename Op, typename Done = void (*)()>
+  WorkerResult run(const char *name, const QUrl &url, Op op, Done done = [] {}) {
     QElapsedTimer timer;
     timer.start();
     QString startError;
@@ -66,6 +110,12 @@ private:
     case m65kio::IS_DIRECTORY: return WorkerResult::fail(KIO::ERR_IS_DIRECTORY, where);
     case m65kio::IS_FILE: return WorkerResult::fail(KIO::ERR_IS_FILE, where);
     case m65kio::ACCESS_DENIED: return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, where);
+    case m65kio::FILE_ALREADY_EXISTS: return WorkerResult::fail(KIO::ERR_FILE_ALREADY_EXIST, where);
+    case m65kio::DIR_ALREADY_EXISTS: return WorkerResult::fail(KIO::ERR_DIR_ALREADY_EXIST, where);
+    case m65kio::DIR_NOT_EMPTY: return WorkerResult::fail(KIO::ERR_CANNOT_RMDIR, where);
+    case m65kio::DISK_FULL: return WorkerResult::fail(KIO::ERR_DISK_FULL, where);
+    case m65kio::CANCELLED: return WorkerResult::fail(KIO::ERR_USER_CANCELED, where);
+    case m65kio::READ_ONLY: return WorkerResult::fail(KIO::ERR_WRITE_ACCESS_DENIED, where);
     case m65kio::INTERNAL: return WorkerResult::fail(KIO::ERR_INTERNAL, m_errorText);
     default: return WorkerResult::fail(KIO::ERR_WORKER_DEFINED, m_errorText);  // texts written for users
     }
@@ -79,7 +129,7 @@ private:
     e.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, isDir ? S_IFDIR : S_IFREG);
     e.fastInsert(KIO::UDSEntry::UDS_SIZE, size);
     e.fastInsert(KIO::UDSEntry::UDS_MODIFICATION_TIME, mtime);
-    e.fastInsert(KIO::UDSEntry::UDS_ACCESS, isDir ? 0555 : 0444);  // read-only for now
+    e.fastInsert(KIO::UDSEntry::UDS_ACCESS, isDir ? 0755 : 0644);
     return e;
   }
 
@@ -104,11 +154,24 @@ private:
     processedSize(m_processed);
   }
 
+  QByteArray onReadData(bool *ok) override {
+    if (m_firstData < 0) m_firstData = m_putTimer.elapsed();
+    dataReq();
+    QByteArray buffer;
+    const int n = readData(buffer);
+    *ok = n >= 0 && !wasKilled();
+    if (*ok) m_received += buffer.size();
+    return *ok ? buffer : QByteArray();
+  }
+
   void onError(int code, const QString &message) override {
     m_errorCode = code;
     m_errorText = message;
   }
 
+  QElapsedTimer m_putTimer;
+  qint64 m_firstData = -1;
+  qint64 m_received = 0;
   KIO::UDSEntry m_stat;
   QString m_name;
   bool m_mimeSent = false;

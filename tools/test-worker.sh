@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end test of the installed worker with kioclient, on a small FAT32 image (mkfs.fat,
-# mcopy): ls, stat, cat (compared with the original), and the errors. No MEGA65 involved.
+# mcopy): ls, stat, cat (compared with the original), copy in, mkdir, move, delete, and the
+# errors. No MEGA65 involved.
 #
 #   tools/test-worker.sh [PREFIX]      PREFIX: where cmake --install put it (default ~/.local)
 set -euo pipefail
@@ -28,11 +29,35 @@ check() {  # check NAME EXPECTED ACTUAL
 
 check "ls m65:/" "GAMES README.MD" "$(kioclient ls m65:/ | grep -v '^\.$' | sort | xargs)"
 check "ls m65:/games (case-insensitive)" "Big File.prg" "$(kioclient ls m65:/games | grep -v '^\.$')"
+check "ls: one \".\" entry" "1" "$(kioclient ls m65:/games | grep -c '^\.$')"
 check "stat size" "300000" "$(kioclient stat 'm65:/GAMES/Big File.prg' | awk '$1 == "SIZE" { print $2 }')"
 kioclient cat 'm65:/GAMES/Big File.prg' > "$TMP/out.prg"
 check "cat = original" "same" "$(cmp -s "$TMP/big.prg" "$TMP/out.prg" && echo same || echo different)"
 check "ls missing" "does not exist" "$(kioclient ls m65:/NOPE 2>&1 | grep -o 'does not exist')"
 check "cat directory" "is a folder" "$(kioclient cat m65:/GAMES 2>&1 | grep -o 'is a folder')"
 check "ls file" "is a file" "$(kioclient ls m65:/README.MD 2>&1 | grep -o 'is a file')"
+
+# writing
+K="kioclient --noninteractive"
+head -c 200000 /dev/urandom > "$TMP/in.bin"
+touch -d "2001-02-03 04:05:06" "$TMP/in.bin"
+$K copy "$TMP/in.bin" m65:/GAMES/IN.BIN
+check "copy in: size" "200000" "$(kioclient stat m65:/GAMES/IN.BIN | awk '$1 == "SIZE" { print $2 }')"
+kioclient cat m65:/GAMES/IN.BIN > "$TMP/back.bin"
+check "copy in: content" "same" "$(cmp -s "$TMP/in.bin" "$TMP/back.bin" && echo same || echo different)"
+check "copy in: mtime kept" "2001" "$(kioclient stat m65:/GAMES/IN.BIN | awk '$1 == "MODIFICATION_TIME" { print $NF }')"
+check "copy over existing refused" "already exists" "$($K copy "$TMP/big.prg" m65:/GAMES/IN.BIN 2>&1 | grep -o 'already exists')"
+$K --overwrite copy "$TMP/big.prg" m65:/GAMES/IN.BIN
+check "copy --overwrite" "300000" "$(kioclient stat m65:/GAMES/IN.BIN | awk '$1 == "SIZE" { print $2 }')"
+$K mkdir m65:/NEWDIR
+check "mkdir" "NEWDIR" "$(kioclient ls m65:/ | grep NEWDIR)"
+$K move m65:/GAMES/IN.BIN m65:/NEWDIR/
+check "move into folder" "IN.BIN" "$(kioclient ls m65:/NEWDIR | grep -v '^\.$')"
+$K move m65:/NEWDIR/IN.BIN m65:/NEWDIR/renamed.bin
+check "rename" "renamed.bin" "$(kioclient ls m65:/NEWDIR | grep -v '^\.$')"
+$K copy "$TMP/out.prg" m65:/NEWDIR/
+$K remove m65:/NEWDIR
+check "remove folder with files" "" "$(kioclient ls m65:/ | grep NEWDIR)"
+check "image still clean (fsck)" "ok" "$(fsck.fat -n "$IMG" >/dev/null 2>&1 && echo ok || fsck.fat -n "$IMG" 2>&1 | tail -3)"
 
 [[ $fails == 0 ]] && echo "== all passed" || { echo "== $fails failed"; exit 1; }

@@ -1,6 +1,9 @@
 package io.github.paw.m65kio;
 
-/** Where the results of an operation go: the KIO worker (through {@link Callbacks}), or a test. */
+/**
+ * The worker's side of an operation: where results go, and (for put) where the data comes from.
+ * The KIO worker through {@link Callbacks}, or a test.
+ */
 interface Sink {
 
   /** One directory entry of a listing; {@code mtime} in seconds since the epoch. */
@@ -14,4 +17,7 @@ interface Sink {
 
   /** A block of the file a get sends (the first {@code len} bytes of {@code buf}). */
   void data(byte[] buf, int len);
+
+  /** The next block of the file a put receives: empty at the end, null if the job was cancelled. */
+  byte[] readData();
 }

@@ -1,10 +1,14 @@
 package io.github.paw.m65kio;
 
+import io.github.paw.m65fs.fat32.NoContiguousSpaceException;
 import io.github.paw.m65fs.remotesd.Mega65BusyException;
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.DirectoryNotEmptyException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
+import java.nio.file.ReadOnlyFileSystemException;
 import java.nio.file.spi.FileSystemProvider;
 
 /**
@@ -30,6 +34,13 @@ public final class Bridge {
   public static final int CANNOT_CONNECT = 5;
   public static final int CANNOT_READ = 6;
   public static final int INTERNAL = 7;
+  public static final int FILE_ALREADY_EXISTS = 8;
+  public static final int DIR_ALREADY_EXISTS = 9;
+  public static final int DIR_NOT_EMPTY = 10;
+  /** No contiguous run of free space large enough (m65fs never fragments a file). */
+  public static final int DISK_FULL = 11;
+  public static final int CANCELLED = 12;
+  public static final int READ_ONLY = 13;
 
   private Bridge() {}
 
@@ -49,6 +60,27 @@ public final class Bridge {
 
   public static int get(long ctx, String path) {
     return run(ctx, () -> ops().get(path, new Callbacks.NativeSink(ctx)));
+  }
+
+  /** @param mtime modification time to set (seconds since the epoch), negative for none */
+  public static int put(long ctx, String path, boolean overwrite, long mtime) {
+    return run(ctx, () -> ops().put(path, overwrite, mtime, new Callbacks.NativeSink(ctx)));
+  }
+
+  public static int mkdir(long ctx, String path) {
+    return run(ctx, () -> ops().mkdir(path));
+  }
+
+  public static int del(long ctx, String path, boolean isFile) {
+    return run(ctx, () -> ops().del(path, isFile));
+  }
+
+  public static int rename(long ctx, String from, String to, boolean overwrite) {
+    return run(ctx, () -> ops().rename(from, to, overwrite));
+  }
+
+  public static int setModificationTime(long ctx, String path, long mtime) {
+    return run(ctx, () -> ops().setModificationTime(path, mtime));
   }
 
   private static Ops ops() {
@@ -75,6 +107,12 @@ public final class Bridge {
   static int code(Throwable e) {
     return switch (e) {
       case NoSuchFileException _ -> DOES_NOT_EXIST;
+      case Ops.AlreadyExistsException x -> x.directory() ? DIR_ALREADY_EXISTS : FILE_ALREADY_EXISTS;
+      case FileAlreadyExistsException _ -> FILE_ALREADY_EXISTS;
+      case DirectoryNotEmptyException _ -> DIR_NOT_EMPTY;
+      case NoContiguousSpaceException _ -> DISK_FULL;
+      case Ops.CancelledException _ -> CANCELLED;
+      case ReadOnlyFileSystemException _ -> READ_ONLY;
       case Ops.IsDirectoryException _ -> IS_DIRECTORY;
       case NotDirectoryException _ -> IS_FILE;
       case AccessDeniedException _ -> ACCESS_DENIED;
@@ -88,6 +126,9 @@ public final class Bridge {
   static String message(Throwable e) {
     if (e instanceof NoSuchFileException x && x.getFile() != null) {
       return x.getFile();
+    }
+    if (e instanceof Ops.AlreadyExistsException || e instanceof DirectoryNotEmptyException) {
+      return e.getMessage();  // the path
     }
     var m = e.getMessage();
     return m == null || m.isBlank() ? e.toString() : m;

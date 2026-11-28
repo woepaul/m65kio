@@ -18,6 +18,12 @@ enum Code {
   CANNOT_CONNECT = 5,
   CANNOT_READ = 6,
   INTERNAL = 7,
+  FILE_ALREADY_EXISTS = 8,
+  DIR_ALREADY_EXISTS = 9,
+  DIR_NOT_EMPTY = 10,
+  DISK_FULL = 11,
+  CANCELLED = 12,
+  READ_ONLY = 13,
 };
 
 // Receives the callbacks of one operation (the worker). Times in seconds since the epoch.
@@ -28,6 +34,8 @@ public:
   virtual void onStatEntry(const QString &name, qint64 size, qint64 mtime, bool isDir) = 0;
   virtual void onTotalSize(qint64 size) = 0;
   virtual void onData(const QByteArray &data) = 0;
+  // The next block of a put: empty at the end; *ok false if the job was cancelled or failed.
+  virtual QByteArray onReadData(bool *ok) = 0;
   virtual void onError(int code, const QString &message) = 0;
 };
 
@@ -39,11 +47,37 @@ public:
   int stat(Receiver *r, const QString &path) { return call(m_stat, r, path); }
   int listDir(Receiver *r, const QString &path) { return call(m_listDir, r, path); }
   int get(Receiver *r, const QString &path) { return call(m_get, r, path); }
+  int put(Receiver *r, const QString &path, bool overwrite, qint64 mtime) {
+    return call(m_put, r, path, overwrite, mtime);
+  }
+  int mkdir(Receiver *r, const QString &path) { return call(m_mkdir, r, path); }
+  int del(Receiver *r, const QString &path, bool isFile) { return call(m_del, r, path, isFile); }
+  int rename(Receiver *r, const QString &from, const QString &to, bool overwrite) {
+    return call(m_rename, r, from, to, overwrite);
+  }
+  int setModificationTime(Receiver *r, const QString &path, qint64 mtime) {
+    return call(m_setMtime, r, path, mtime);
+  }
 
 private:
   Jvm() = default;
   bool start(QString *error);
-  int call(jmethodID method, Receiver *r, const QString &path);
+
+  // Calls a static Bridge method (ctx, args...) -> int; QString arguments become Java strings.
+  template <typename... Args>
+  int call(jmethodID method, Receiver *r, const Args &...args) {
+    m_env->PushLocalFrame(16);
+    jint rc = m_env->CallStaticIntMethod(m_bridge, method, static_cast<jlong>(reinterpret_cast<intptr_t>(r)),
+                                         java(args)...);
+    rc = finish(r, rc);
+    m_env->PopLocalFrame(nullptr);
+    return rc;
+  }
+
+  jstring java(const QString &s) { return m_env->NewString(reinterpret_cast<const jchar *>(s.utf16()), s.size()); }
+  static jboolean java(bool b) { return b ? JNI_TRUE : JNI_FALSE; }
+  static jlong java(qint64 v) { return v; }
+  int finish(Receiver *r, jint rc);
 
   JavaVM *m_vm = nullptr;
   JNIEnv *m_env = nullptr;
@@ -51,6 +85,11 @@ private:
   jmethodID m_stat = nullptr;
   jmethodID m_listDir = nullptr;
   jmethodID m_get = nullptr;
+  jmethodID m_put = nullptr;
+  jmethodID m_mkdir = nullptr;
+  jmethodID m_del = nullptr;
+  jmethodID m_rename = nullptr;
+  jmethodID m_setMtime = nullptr;
 };
 
 } // namespace m65kio

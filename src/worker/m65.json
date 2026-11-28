@@ -5,11 +5,21 @@
             "Icon": "media-flash-sd-mmc",
             "input": "none",
             "output": "filesystem",
-            "listing": ["Name", "Type", "Size", "Date", "Access"],
+            "listing": [
+                "Name",
+                "Type",
+                "Size",
+                "Date",
+                "Access"
+            ],
             "reading": true,
             "maxInstances": 4,
             "maxInstancesPerHost": 1,
-            "determineMimetypeFromExtension": true
+            "determineMimetypeFromExtension": true,
+            "writing": true,
+            "makedir": true,
+            "deleting": true,
+            "moving": true
         }
     }
 }

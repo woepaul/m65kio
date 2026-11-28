@@ -5,13 +5,15 @@ kio-fuse every other program) shows the MEGA65's SD card like a local folder. Th
 logic stays in m65fs (`~/Labs/mega65/m65fs`, Java NIO provider); a native-image shared library
 makes it callable from the C++ worker.
 
-Status (2026-11-28): spike done; a first read-only worker (`stat`, `listDir`, `get`) works with
-`kioclient` on SD card images (`M65_IMAGE`) and on the real MEGA65; not yet tried in Dolphin. Read
+Status (2026-11-28): spike done; the worker reads (`stat`, `listDir`, `get`; on images and the
+real MEGA65, browsed in Dolphin by the user) and writes (`put` streamed to the card, so Dolphin's progress is real, `mkdir`, `del`, `rename`,
+`setModificationTime`; tested on images and by the user in Dolphin on the MEGA65). Read
 `NOTES.md` first: m65fs API, the helper's ownership model, timings, native-image lessons and
 this machine's KF6 setup. The worker finds the MEGA65 like the m65 tools
 (`Mega65Finder` in m65fs, not released yet: m65kio builds against m65fs's snapshot, CI from its
-main branch). Next steps: waiting on "busy 1"; writing (`put`,
-`mkdir`, `del`, `rename`) with progress; Dolphin.
+main branch). Next steps: writing on the MEGA65 in Dolphin
+(progress, cancel); sessions kept open briefly for many small operations (deleting a folder
+costs one session per file).
 
 ## Architecture
 

@@ -40,6 +40,15 @@ void JNICALL native_data(JNIEnv *env, jclass, jlong ctx, jbyteArray buf, jint le
   receiver(ctx)->onData(d);
 }
 
+jbyteArray JNICALL native_readData(JNIEnv *env, jclass, jlong ctx) {
+  bool ok = true;
+  const QByteArray d = receiver(ctx)->onReadData(&ok);
+  if (!ok) return nullptr;
+  jbyteArray a = env->NewByteArray(d.size());
+  env->SetByteArrayRegion(a, 0, d.size(), reinterpret_cast<const jbyte *>(d.constData()));
+  return a;
+}
+
 void JNICALL native_error(JNIEnv *env, jclass, jlong ctx, jint code, jstring message) {
   receiver(ctx)->onError(code, toQString(env, message));
 }
@@ -111,13 +120,20 @@ bool Jvm::start(QString *error) {
   m_stat = m_env->GetStaticMethodID(m_bridge, "stat", "(JLjava/lang/String;)I");
   m_listDir = m_env->GetStaticMethodID(m_bridge, "listDir", "(JLjava/lang/String;)I");
   m_get = m_env->GetStaticMethodID(m_bridge, "get", "(JLjava/lang/String;)I");
-  if (!m_stat || !m_listDir || !m_get) return fail("methods not found");
+  m_put = m_env->GetStaticMethodID(m_bridge, "put", "(JLjava/lang/String;ZJ)I");
+  m_mkdir = m_env->GetStaticMethodID(m_bridge, "mkdir", "(JLjava/lang/String;)I");
+  m_del = m_env->GetStaticMethodID(m_bridge, "del", "(JLjava/lang/String;Z)I");
+  m_rename = m_env->GetStaticMethodID(m_bridge, "rename", "(JLjava/lang/String;Ljava/lang/String;Z)I");
+  m_setMtime = m_env->GetStaticMethodID(m_bridge, "setModificationTime", "(JLjava/lang/String;J)I");
+  if (!m_stat || !m_listDir || !m_get || !m_put || !m_mkdir || !m_del || !m_rename || !m_setMtime)
+    return fail("methods not found");
 
   const JNINativeMethod natives[] = {
     {const_cast<char *>("listEntry"), const_cast<char *>("(JLjava/lang/String;JJZ)V"), reinterpret_cast<void *>(native_listEntry)},
     {const_cast<char *>("statEntry"), const_cast<char *>("(JLjava/lang/String;JJZ)V"), reinterpret_cast<void *>(native_statEntry)},
     {const_cast<char *>("totalSize"), const_cast<char *>("(JJ)V"), reinterpret_cast<void *>(native_totalSize)},
     {const_cast<char *>("data"), const_cast<char *>("(J[BI)V"), reinterpret_cast<void *>(native_data)},
+    {const_cast<char *>("readData"), const_cast<char *>("(J)[B"), reinterpret_cast<void *>(native_readData)},
     {const_cast<char *>("error"), const_cast<char *>("(JILjava/lang/String;)V"), reinterpret_cast<void *>(native_error)},
   };
   if (m_env->RegisterNatives(callbacks, natives, std::size(natives)) != JNI_OK) return fail("RegisterNatives failed");
@@ -125,18 +141,14 @@ bool Jvm::start(QString *error) {
   return true;
 }
 
-int Jvm::call(jmethodID method, Receiver *r, const QString &path) {
-  // (the worker is single threaded: this is the thread that created the VM)
-  m_env->PushLocalFrame(16);
-  jstring jpath = m_env->NewString(reinterpret_cast<const jchar *>(path.utf16()), path.size());
-  jint rc = m_env->CallStaticIntMethod(m_bridge, method, static_cast<jlong>(reinterpret_cast<intptr_t>(r)), jpath);
-  if (m_env->ExceptionCheck()) {  // Bridge reports its errors itself; this is a bug
+// After a Bridge call: an exception escaping it is a bug (Bridge reports its errors itself).
+int Jvm::finish(Receiver *r, jint rc) {
+  if (m_env->ExceptionCheck()) {
     m_env->ExceptionDescribe();
     m_env->ExceptionClear();
     r->onError(INTERNAL, QStringLiteral("uncaught exception in the m65fs bridge"));
-    rc = INTERNAL;
+    return INTERNAL;
   }
-  m_env->PopLocalFrame(nullptr);
   return rc;
 }
 

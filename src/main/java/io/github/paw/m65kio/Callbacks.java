@@ -19,6 +19,9 @@ final class Callbacks {
 
   static native void data(long ctx, byte[] buf, int len);
 
+  /** The next block of a put: empty at the end, null if the job was cancelled or failed. */
+  static native byte[] readData(long ctx);
+
   /** The operation failed: {@code code} one of {@link Bridge}'s error codes. */
   static native void error(long ctx, int code, String message);
 
@@ -42,6 +45,11 @@ final class Callbacks {
     @Override
     public void data(byte[] buf, int len) {
       Callbacks.data(ctx, buf, len);
+    }
+
+    @Override
+    public byte[] readData() {
+      return Callbacks.readData(ctx);
     }
   }
 }

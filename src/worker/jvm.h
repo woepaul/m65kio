@@ -24,6 +24,7 @@ enum Code {
   DISK_FULL = 11,
   CANCELLED = 12,
   READ_ONLY = 13,
+  UNSUPPORTED = 14,
 };
 
 // Receives the callbacks of one operation (the worker). Times in seconds since the epoch.
@@ -49,6 +50,9 @@ public:
   int get(Receiver *r, const QString &path) { return call(m_get, r, path); }
   int put(Receiver *r, const QString &path, bool overwrite, qint64 mtime) {
     return call(m_put, r, path, overwrite, mtime);
+  }
+  int copy(Receiver *r, const QString &from, const QString &to, bool overwrite, qint64 mtime) {
+    return call(m_copy, r, from, to, overwrite, mtime);
   }
   int mkdir(Receiver *r, const QString &path) { return call(m_mkdir, r, path); }
   int del(Receiver *r, const QString &path, bool isFile) { return call(m_del, r, path, isFile); }
@@ -91,6 +95,7 @@ private:
   jmethodID m_listDir = nullptr;
   jmethodID m_get = nullptr;
   jmethodID m_put = nullptr;
+  jmethodID m_copy = nullptr;
   jmethodID m_mkdir = nullptr;
   jmethodID m_del = nullptr;
   jmethodID m_rename = nullptr;

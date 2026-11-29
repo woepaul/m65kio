@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.paw.m65fs.cbm.EmptyImage;
+import io.github.paw.m65fs.cbm.nio.CbmFileSystemProvider;
 import io.github.paw.m65fs.nio.Mega65FileSystem;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -52,13 +54,14 @@ class OpsTest {
       Files.createDirectory(fs.getPath("/GAMES"));
       Files.write(fs.getPath("/GAMES/Big File.prg"), big);
       Files.writeString(fs.getPath("/TYPEME"), "HELLO MEGA65\r");
+      Files.write(fs.getPath("/GAMES/disk.d81"), EmptyImage.create(EmptyImage.formatFor("x.d81").orElseThrow()));
     }
   }
 
   final List<Boolean> opened = new ArrayList<>();  // one entry per session opened: writable?
   Ops ops = new Ops(write -> {
     opened.add(write);
-    return Mega65FileSystem.openImage(image, Map.of("readOnly", !write));
+    return Mega65FileSystem.openImage(image, Map.of("readOnly", !write, "formatEmptyImages", true));
   });
 
   private Ops ops() {
@@ -140,8 +143,8 @@ class OpsTest {
   void listIsCaseInsensitive() throws IOException {
     Recorder r = new Recorder();
     ops().listDir("/games", r);
+    assertEquals(List.of(".", "Big File.prg", "disk.d81"), r.listed.stream().map(Entry::name).toList());
     assertEquals(new Entry("Big File.prg", big.length, r.listed.get(1).mtime(), false), r.listed.get(1));
-    assertEquals(2, r.listed.size());
   }
 
   @Test
@@ -263,5 +266,99 @@ class OpsTest {
     assertFalse(ops.hasSession());
     ops().stat("/S", r);
     assertEquals(List.of(false, true, false), opened);
+  }
+
+  /** The names in a directory of the card image, inside a disk image on it (read afresh). */
+  private List<String> namesInImage(String image, String dir) throws IOException {
+    ops.release();
+    try (var card = Mega65FileSystem.openImage(OpsTest.image, Map.of("readOnly", true));
+        var disk = CbmFileSystemProvider.newFileSystem(Files.newByteChannel(card.getPath(image)), Map.of());
+        var s = Files.list(disk.getPath(dir))) {
+      return s.map(p -> p.getFileName().toString()).sorted().toList();
+    }
+  }
+
+  @Test
+  void insideADiskImage() throws IOException {
+    var r = new Recorder();
+    ops().listDir("/games/DISK.D81:/", r);
+    assertEquals(List.of("."), r.listed.stream().map(Entry::name).toList());
+    ops().put("/GAMES/disk.d81:/Hello.PRG", false, 1_700_000_000L, new Recorder().send("10 PRINT"));
+    ops().put("/GAMES/disk.d81:/notes.seq", false, -1, new Recorder().send("some text"));
+    var r2 = new Recorder();
+    ops().listDir("/GAMES/disk.d81:", r2);  // (no slash after the colon: the same)
+    assertEquals(List.of(".", "hello", "notes"), r2.listed.stream().map(Entry::name).sorted().toList());
+    var g = new Recorder();
+    ops().get("/GAMES/disk.d81:/hello", g);
+    assertEquals("10 PRINT", g.data.toString());
+    // a copy over an existing file under its derived name
+    assertThrows(Ops.AlreadyExistsException.class,
+        () -> ops().put("/GAMES/disk.d81:/HELLO.prg", false, -1, new Recorder().send("x")));
+    ops().rename("/GAMES/disk.d81:/hello", "/GAMES/disk.d81:/intro", false);
+    ops().mkdir("/GAMES/disk.d81:/sub");
+    ops().put("/GAMES/disk.d81:/sub/a.prg", false, -1, new Recorder().send("a"));
+    var s = new Recorder();
+    ops().stat("/GAMES/disk.d81:/sub", s);
+    assertTrue(s.stated.getFirst().isDir());
+    ops().setModificationTime("/GAMES/disk.d81:/intro", 1_700_000_000L);  // ignored: no times
+    // moving between the card and an image: unsupported, KIO copies instead
+    assertEquals(Bridge.UNSUPPORTED, Bridge.code(assertThrows(UnsupportedOperationException.class,
+        () -> ops().rename("/TYPEME", "/GAMES/disk.d81:/typeme", false))));
+    // the changes reach the card when the session is released
+    assertEquals(List.of("intro", "notes", "sub"), namesInImage("/GAMES/disk.d81", "/"));
+    assertEquals(List.of("a"), namesInImage("/GAMES/disk.d81", "/sub"));
+    ops().del("/GAMES/disk.d81:/sub/a", true);
+    ops().del("/GAMES/disk.d81:/sub", false);
+    ops().del("/GAMES/disk.d81:/intro", true);
+    assertEquals(List.of("notes"), namesInImage("/GAMES/disk.d81", "/"));
+  }
+
+  @Test
+  void theImageFileSeesChangesInsideIt() throws IOException {
+    ops().put("/GAMES/disk.d81:/x", false, -1, new Recorder().send("data"));
+    var before = new Recorder();
+    ops().get("/GAMES/disk.d81", before);  // the image as a file: closed (written) first
+    try (var disk = CbmFileSystemProvider.newFileSystem(inMemory(before.data.toByteArray()), Map.of())) {
+      assertTrue(Files.exists(disk.getPath("/x")));
+    }
+  }
+
+  private java.nio.channels.SeekableByteChannel inMemory(byte[] bytes) throws IOException {
+    var f = tmp.resolve("copy.d81");
+    Files.write(f, bytes);
+    return Files.newByteChannel(f);
+  }
+
+  @Test
+  void emptyNewImageIsFormatted() throws IOException {
+    ops().put("/NEW.D81", false, -1, new Recorder());  // Dolphin's "new empty file"
+    var r = new Recorder();
+    ops().listDir("/NEW.D81:/", r);
+    assertEquals(List.of("."), r.listed.stream().map(Entry::name).toList());
+    var st = new Recorder();
+    ops().stat("/NEW.D81", st);
+    assertEquals(819_200, st.stated.getFirst().size());
+  }
+
+  @Test
+  void copyEverywhere() throws IOException {
+    ops().copy("/TYPEME", "/GAMES/typeme.txt", false, -1);                  // card -> card
+    assertEquals("HELLO MEGA65\r", read("/GAMES/TYPEME.TXT"));
+    ops().copy("/GAMES/typeme.txt", "/GAMES/disk.d81:/typeme.seq", false, -1);  // card -> image
+    assertEquals(List.of("typeme"), namesInImage("/GAMES/disk.d81", "/"));
+    ops().copy("/GAMES/disk.d81:/typeme", "/BACK.TXT", false, 1_700_000_000L);  // image -> card
+    assertEquals("HELLO MEGA65\r", read("/BACK.TXT"));
+    ops().put("/OTHER.D81", false, -1, new Recorder());
+    ops().copy("/GAMES/disk.d81:/typeme", "/OTHER.D81:/copy", false, -1);   // image -> image
+    assertEquals(List.of("copy"), namesInImage("/OTHER.D81", "/"));
+    ops().copy("/GAMES/disk.d81:/typeme", "/GAMES/disk.d81:/again", false, -1);  // within one image
+    assertEquals(List.of("again", "typeme"), namesInImage("/GAMES/disk.d81", "/"));
+    assertThrows(Ops.AlreadyExistsException.class, () -> ops().copy("/TYPEME", "/BACK.TXT", false, -1));
+    ops().copy("/TYPEME", "/BACK.TXT", true, -1);
+    assertThrows(Ops.IsDirectoryException.class, () -> ops().copy("/GAMES", "/G2", false, -1));
+    assertEquals(Bridge.DISK_FULL, Bridge.code(assertThrows(IOException.class, () -> {
+      ops().put("/HUGE.BIN", false, -1, new Recorder().send("x".repeat(3_000_000)));
+      ops().copy("/HUGE.BIN", "/GAMES/disk.d81:/huge", false, -1);
+    })));
   }
 }

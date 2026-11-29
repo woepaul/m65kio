@@ -172,6 +172,20 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
   1.0 s after the last operation, and `m65.ls` right after works (no "busy"). A read-only
   session is reopened writable for a write; errors that may mean a broken session (cannot
   connect/read, internal, cancelled) close it, plain answers ("does not exist") keep it.
+- **Copies within m65: need the worker's own `copy`:** without it KIO copies m65: -> m65: with a
+  get job and a put job at once, i.e. two m65: workers, and `maxInstancesPerHost: 1` never
+  starts the second: the job hangs forever (found 2026-11-30 with a move out of an image:
+  `rename` answers "unsupported", KIO falls back to copy + delete). The worker implements
+  `copy` (card/image in any direction) and accepts `chmod` (KIO sends one after a copy; FAT and
+  CBM images have no permissions). CI jobs have `timeout-minutes: 20`.
+- Disk images on the card (2026-11-30): `Ops.resolve` splits `…x.d81:/inner` with m65fs's
+  `ImagePath`, opens the image through a channel on the card session
+  (`CbmFileSystemProvider.newFileSystem(channel, readOnly)`) and keeps it with the session; a
+  changed image goes back to the card when the session is released (once per burst; a D81 is
+  800 KB, about 1.8 s at 450 KiB/s). Card writes, and reads of the image file itself, close it
+  first. Copies into an image get m65fs's `deriveName` (`game.prg` -> `game`); renames across
+  the boundary are "unsupported" (KIO then copies); times inside images are ignored.
+  `formatEmptyImages` is on, so Dolphin's empty new `x.d81` is a formatted image.
 - With a non-system prefix (`~/.local`) ECM installs plugins to `lib64/plugins`, not
   `lib64/qt6/plugins`; `QT_PLUGIN_PATH` must name it. kioclient spawns kioworker itself and
   passes its environment on (so `M65_IMAGE`, `QT_PLUGIN_PATH` work); Dolphin would need them
@@ -186,10 +200,42 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
   checked against the real machine). Card file names are FAT/ASCII, so KIO doesn't need it;
   inside D81 images (m65fs M11, planned) names are PETSCII.
 
-## Related plans: disk images (m65fs M11)
+## Disk images in m65fs (M11, done 2026-11-30, unreleased)
 
-m65fs M11 (`../m65fs/PLAN.md` §2.7) adds D64/D71/D81 images as a NIO provider over any
-`SeekableByteChannel`, also on a file inside the card. Path syntax, decided 2026-11-28: an
+What m65fs offers now (`CHANGELOG.md` "Unreleased", design in `../m65fs/docs/cbm-disk-images.md`):
+
+- Packages `io.github.paw.m65fs.cbm` (formats, `CbmVolume`, `Petscii`, `EmptyImage`) and
+  `...cbm.nio` (exported): providers `d64:`, `d71:`, `d81:`, plus `d80:`, `d82:` (PET).
+  `CbmFileSystemProvider.newFileSystem(SeekableByteChannel, env)` opens an image on any channel,
+  e.g. `Files.newByteChannel(cardPath, READ, WRITE)` for an image on the card: sectors read on
+  demand (a D81 directory in a few ms); a changed image is written back on close (by the card
+  channel: write on close, contiguous). Images opened through a channel are read-only unless
+  env `"readOnly": false`; local images opened by path are writable by default.
+- Reading and writing: create, overwrite, delete, rename, file type (`cbm:fileType`), lock;
+  D81 subdirectories (partitions; `Files.createDirectory`, size attribute `cbm:tracks`). Writes
+  are byte-identical to VICE's `c1541`, crash-safe order per operation.
+- Names: PETSCII shown in the lower/upper case set (env `"charset": "upper"` for the other);
+  every name round-trips (`/` shown as `∕`, control codes as U+E000+byte). Lookups inside
+  images are case-sensitive (unlike the card). A trailing `_s`/`_p`/`_u`/`_d` sets the type
+  (SEQ, PRG, USR, DEL) and is a rule of `CbmFileSystem`, so it works through KIO too. Names
+  starting with `__` are reserved for pseudo-files (ideas: disk header, BASIC/text views).
+- Attributes: `basic` (times: all entries the image file's time), view `cbm`: type, locked,
+  closed, blocks, start track/sector. File store in blocks x 254 bytes ("blocks free").
+- Path syntax `IMAGE.d81:/PATH` (also d64, d71, d80, d82; the first such boundary): the rule
+  is a regex in the tools (`M65fs.ImageWord`, `tools` not exported):
+  `(?i)^(.*?\.d(?:64|71|81|80|82)):(.*)$`. Copies into an image directory get CBM names in the
+  tools only (`cbmTarget`: `.prg`/`.seq`/... extension becomes the type, `_` -> `←`, at most 16
+  characters, collisions `#2`).
+- Card env `formatEmptyImages` (default off): a new empty `*.d64`/`*.d71`/`*.d81` closed on the
+  card becomes an empty formatted image; meant for Dolphin's "new empty file" (m65kio should
+  turn it on).
+- Also new: GEOS sequential files readable, D80/D82, `m65.touch`, BASIC lister/tokenizer;
+  breaking CLI change: card paths always start with `m65:` in every tool.
+
+## Plans for disk images in m65kio (written before M11; still the plan)
+
+m65fs M11 adds D64/D71/D81 images as a NIO provider over any `SeekableByteChannel`, also on a
+file inside the card. Path syntax, decided 2026-11-28: an
 explicit separator, **`x.d81:/FILE`** (`x.d81:/` for the image's directory; `x.d81:FILE`
 accepted as the same), nesting like `m65:/c64/d81/game.d81:/INTRO`; `x.d81` alone is the image
 file. The same form is used in KIO URLs: **`m65:/GAMES/x.d81:/INTRO`** (`:` is allowed in a URL

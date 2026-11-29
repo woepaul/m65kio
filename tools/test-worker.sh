@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end test of the installed worker with kioclient, on a small FAT32 image (mkfs.fat,
-# mcopy): ls, stat, cat (compared with the original), copy in, mkdir, move, delete, and the
-# errors. No MEGA65 involved.
+# mcopy): ls, stat, cat (compared with the original), copy in, mkdir, move, delete, the errors,
+# and the same inside a D81 image on the card. No MEGA65 involved.
 #
 #   tools/test-worker.sh [PREFIX]      PREFIX: where cmake --install put it (default ~/.local)
 set -euo pipefail
@@ -58,6 +58,29 @@ check "rename" "renamed.bin" "$(kioclient ls m65:/NEWDIR | grep -v '^\.$')"
 $K copy "$TMP/out.prg" m65:/NEWDIR/
 $K remove m65:/NEWDIR
 check "remove folder with files" "" "$(kioclient ls m65:/ | grep NEWDIR)"
+# disk images on the card (m65:/x.d81:/...); each kioclient call is a new worker, so this also
+# checks that changes inside an image reach the card when the worker releases its session
+: > "$TMP/empty"
+$K copy "$TMP/empty" m65:/GAMES/DISK.D81
+check "new empty .d81 is formatted" "819200" "$(kioclient stat m65:/GAMES/DISK.D81 | awk '$1 == "SIZE" { print $2 }')"
+check "ls empty image" "" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$')"
+printf '10 PRINT "HELLO"' > "$TMP/hello.prg"
+$K copy "$TMP/hello.prg" m65:/GAMES/DISK.D81:/
+$K copy "$TMP/big.prg" m65:/GAMES/disk.d81:/
+check "copy into image: CBM names" "big hello" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$' | sort | xargs)"
+kioclient cat m65:/GAMES/DISK.D81:/big > "$TMP/big.back"
+check "cat from image = original" "same" "$(cmp -s "$TMP/big.prg" "$TMP/big.back" && echo same || echo different)"
+$K mkdir m65:/GAMES/DISK.D81:/tools
+$K move m65:/GAMES/DISK.D81:/hello m65:/GAMES/DISK.D81:/tools/
+check "mkdir and move inside image" "hello" "$(kioclient ls m65:/GAMES/DISK.D81:/tools | grep -v '^\.$')"
+$K copy m65:/GAMES/DISK.D81:/tools/hello "$TMP/hello.back"
+check "copy out of image" "same" "$(cmp -s "$TMP/hello.prg" "$TMP/hello.back" && echo same || echo different)"
+$K move m65:/GAMES/DISK.D81:/big m65:/GAMES/BIG.PRG
+check "move out of image (copy + delete)" "BIG.PRG|" "$(kioclient ls m65:/GAMES | grep -x BIG.PRG)|$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -x big)"
+$K copy m65:/GAMES/BIG.PRG m65:/GAMES/BIG2.PRG
+check "copy card -> card" "300000" "$(kioclient stat m65:/GAMES/BIG2.PRG | awk '$1 == "SIZE" { print $2 }')"
+$K remove m65:/GAMES/DISK.D81:/tools
+check "remove folder in image" "" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$')"
 check "image still clean (fsck)" "ok" "$(fsck.fat -n "$IMG" >/dev/null 2>&1 && echo ok || fsck.fat -n "$IMG" 2>&1 | tail -3)"
 
 [[ $fails == 0 ]] && echo "== all passed" || { echo "== $fails failed"; exit 1; }

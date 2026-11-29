@@ -30,8 +30,9 @@ setup): **`NOTES.md`, read it before designing anything.**
 - Java: the system `java` is 27; m65fs needs 25+. GraalVM Community for JDK 25 (25.0.2) is in
   `~/.cache/m65fs/graalvm-community-openjdk-25.0.2+10.1` (downloaded by m65fs's
   `tools/build-native.sh`, which shows how to fetch and checksum it).
-- The m65 command line tools (m65fs 0.3.0 code) are installed in `~/.local/bin` (`m65.ls`,
-  `m65.cp`, …, bash completion). The skill `../m65fs/.claude/skills/m65fs/SKILL.md` documents
+- The m65 command line tools are installed in `~/.local/bin` (`m65.ls`, `m65.cp`, …, bash
+  completion; since 2026-11-30 an m65fs snapshot with disk images: card paths always start
+  with `m65:`, `m65.ls m65:/x.d81:/`). The skill `../m65fs/.claude/skills/m65fs/SKILL.md` documents
   them; use them to set up and check card state while testing the worker.
 
 ## Using m65fs from here

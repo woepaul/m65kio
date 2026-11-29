@@ -25,6 +25,7 @@ jobs:
   build:
     name: build (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -79,6 +80,7 @@ jobs:
     name: worker (${{ matrix.platform }})
     needs: build
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     container: fedora:latest
     strategy:
       fail-fast: false

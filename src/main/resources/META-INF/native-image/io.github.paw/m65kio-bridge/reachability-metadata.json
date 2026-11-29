@@ -9,6 +9,7 @@
         { "name": "listDir", "parameterTypes": ["long", "java.lang.String"] },
         { "name": "get", "parameterTypes": ["long", "java.lang.String"] },
         { "name": "put", "parameterTypes": ["long", "java.lang.String", "boolean", "long"] },
+        { "name": "copy", "parameterTypes": ["long", "java.lang.String", "java.lang.String", "boolean", "long"] },
         { "name": "mkdir", "parameterTypes": ["long", "java.lang.String"] },
         { "name": "del", "parameterTypes": ["long", "java.lang.String", "boolean"] },
         { "name": "rename", "parameterTypes": ["long", "java.lang.String", "java.lang.String", "boolean"] },

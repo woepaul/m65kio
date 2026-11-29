@@ -127,12 +127,13 @@ bool Jvm::start(QString *error) {
   m_listDir = m_env->GetStaticMethodID(m_bridge, "listDir", "(JLjava/lang/String;)I");
   m_get = m_env->GetStaticMethodID(m_bridge, "get", "(JLjava/lang/String;)I");
   m_put = m_env->GetStaticMethodID(m_bridge, "put", "(JLjava/lang/String;ZJ)I");
+  m_copy = m_env->GetStaticMethodID(m_bridge, "copy", "(JLjava/lang/String;Ljava/lang/String;ZJ)I");
   m_mkdir = m_env->GetStaticMethodID(m_bridge, "mkdir", "(JLjava/lang/String;)I");
   m_del = m_env->GetStaticMethodID(m_bridge, "del", "(JLjava/lang/String;Z)I");
   m_rename = m_env->GetStaticMethodID(m_bridge, "rename", "(JLjava/lang/String;Ljava/lang/String;Z)I");
   m_setMtime = m_env->GetStaticMethodID(m_bridge, "setModificationTime", "(JLjava/lang/String;J)I");
   m_release = m_env->GetStaticMethodID(m_bridge, "release", "(J)I");
-  if (!m_stat || !m_listDir || !m_get || !m_put || !m_mkdir || !m_del || !m_rename || !m_setMtime || !m_release)
+  if (!m_stat || !m_listDir || !m_get || !m_put || !m_copy || !m_mkdir || !m_del || !m_rename || !m_setMtime || !m_release)
     return fail("methods not found");
 
   const JNINativeMethod natives[] = {

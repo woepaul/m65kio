@@ -15,6 +15,11 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
 
 - **Read and write:** listing, opening and copying files in both directions, new folders,
   rename and move, delete (also folders with contents), modification times kept.
+- **Inside disk images on the card:** `m65:/GAMES/game.d81:/` shows the files of a D64, D71,
+  D81 (with its subdirectories), D80 or D82 image like a folder: open, copy in and out, rename,
+  delete, create folders in D81s. Names are shown as Unicode (PETSCII, lower/upper case set as
+  in VICE's c1541); files copied in get a CBM name (`game.prg` becomes the PRG file `game`,
+  `notes.seq` the SEQ file `notes`). A new empty file named `x.d81` becomes an empty disk.
 - **Files stay contiguous:** like the m65 tools, m65kio never fragments a file (some cores and
   the hypervisor can't use fragmented files).
 - **Real progress:** files are written to the card as the data arrives, so Dolphin's progress
@@ -67,7 +72,9 @@ To make that permanent, set `QT_PLUGIN_PATH` for your Plasma session (for exampl
 ## Using it
 
 Open `m65:/` in Dolphin (or any KDE file dialog). Paths are those of the card: `m65:/GAMES`,
-`m65:/LABS/KIOTESTS/file.prg`. Names are case-insensitive, as on the card.
+`m65:/LABS/KIOTESTS/file.prg`. Names are case-insensitive, as on the card. Inside a disk image,
+add `:/` after the image's name: `m65:/GAMES/game.d81:/` (names there are case-sensitive, as on
+the drive).
 
 From a terminal:
 

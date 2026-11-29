@@ -34,8 +34,12 @@ interface CardSource {
     };
   }
 
+  /**
+   * {@code formatEmptyImages}: a new, empty {@code *.d64}/{@code *.d71}/{@code *.d81} becomes an
+   * empty disk image (Dolphin's "Create New > Empty File" is always empty).
+   */
   private static Map<String, Object> options(boolean write) {
-    return new HashMap<>(Map.of("readOnly", !write, "quitOnClose", false));
+    return new HashMap<>(Map.of("readOnly", !write, "quitOnClose", false, "formatEmptyImages", true));
   }
 
   /**

@@ -1,5 +1,6 @@
 package io.github.paw.m65kio;
 
+import io.github.paw.m65fs.cbm.DiskFullException;
 import io.github.paw.m65fs.fat32.NoContiguousSpaceException;
 import io.github.paw.m65fs.remotesd.Mega65BusyException;
 import java.io.IOException;
@@ -41,6 +42,8 @@ public final class Bridge {
   public static final int DISK_FULL = 11;
   public static final int CANCELLED = 12;
   public static final int READ_ONLY = 13;
+  /** Not possible here (e.g. a move into a disk image): KIO falls back (copy and delete). */
+  public static final int UNSUPPORTED = 14;
 
   private Bridge() {}
 
@@ -65,6 +68,11 @@ public final class Bridge {
   /** @param mtime modification time to set (seconds since the epoch), negative for none */
   public static int put(long ctx, String path, boolean overwrite, long mtime) {
     return run(ctx, () -> ops().put(path, overwrite, mtime, new Callbacks.NativeSink(ctx)));
+  }
+
+  /** @param mtime modification time to set on the card (seconds since the epoch), negative for none */
+  public static int copy(long ctx, String from, String to, boolean overwrite, long mtime) {
+    return run(ctx, () -> ops().copy(from, to, overwrite, mtime));
   }
 
   public static int mkdir(long ctx, String path) {
@@ -126,8 +134,10 @@ public final class Bridge {
       case FileAlreadyExistsException _ -> FILE_ALREADY_EXISTS;
       case DirectoryNotEmptyException _ -> DIR_NOT_EMPTY;
       case NoContiguousSpaceException _ -> DISK_FULL;
+      case DiskFullException _ -> DISK_FULL;
       case Ops.CancelledException _ -> CANCELLED;
       case ReadOnlyFileSystemException _ -> READ_ONLY;
+      case UnsupportedOperationException _ -> UNSUPPORTED;
       case Ops.IsDirectoryException _ -> IS_DIRECTORY;
       case NotDirectoryException _ -> IS_FILE;
       case AccessDeniedException _ -> ACCESS_DENIED;

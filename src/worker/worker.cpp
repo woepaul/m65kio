@@ -57,6 +57,20 @@ public:
     return result;
   }
 
+  // Copies within m65: are done here: through KIO they would need two m65: workers at once (one
+  // reading, one writing), and the protocol allows one per host (the MEGA65 serves one session).
+  WorkerResult copy(const QUrl &src, const QUrl &dest, int, KIO::JobFlags flags) override {
+    const QDateTime modified = QDateTime::fromString(metaData(QStringLiteral("modified")), Qt::ISODate);
+    const qint64 mtime = modified.isValid() ? modified.toSecsSinceEpoch() : -1;
+    return run("copy", dest, [&](m65kio::Jvm *j) {
+      return j->copy(this, path(src), path(dest), flags & KIO::Overwrite, mtime);
+    });
+  }
+
+  // FAT and CBM disk images have no Unix permissions: accepted and ignored (KIO sends a chmod
+  // after copies to carry the source's permissions over).
+  WorkerResult chmod(const QUrl &, int) override { return WorkerResult::pass(); }
+
   WorkerResult mkdir(const QUrl &url, int) override {
     return run("mkdir", url, [&](m65kio::Jvm *j) { return j->mkdir(this, path(url)); });
   }
@@ -135,6 +149,7 @@ private:
     case m65kio::DISK_FULL: return WorkerResult::fail(KIO::ERR_DISK_FULL, where);
     case m65kio::CANCELLED: return WorkerResult::fail(KIO::ERR_USER_CANCELED, where);
     case m65kio::READ_ONLY: return WorkerResult::fail(KIO::ERR_WRITE_ACCESS_DENIED, where);
+    case m65kio::UNSUPPORTED: return WorkerResult::fail(KIO::ERR_UNSUPPORTED_ACTION, m_errorText);
     case m65kio::INTERNAL: return WorkerResult::fail(KIO::ERR_INTERNAL, m_errorText);
     default: return WorkerResult::fail(KIO::ERR_WORKER_DEFINED, m_errorText);  // texts written for users
     }

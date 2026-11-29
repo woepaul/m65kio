@@ -63,12 +63,12 @@ Jvm *started = nullptr;
 
 Jvm *Jvm::existing() { return started; }
 
-Jvm *Jvm::instance(QString *error) {
+Jvm *Jvm::instance(QString *error, const QByteArray &protocol) {
   Jvm *&jvm = started;
   static QString startError;
   if (!jvm && startError.isEmpty()) {
     auto *j = new Jvm;
-    if (j->start(&startError)) {
+    if (j->start(&startError, protocol)) {
       jvm = j;
     } else {
       delete j;
@@ -80,7 +80,7 @@ Jvm *Jvm::instance(QString *error) {
 
 // M65KIO_LIB: the library with JNI_CreateJavaVM (default: the installed libm65fs.so; HotSpot's
 // libjvm.so for debugging, then M65KIO_CLASSPATH names the bridge jar and the m65fs jar).
-bool Jvm::start(QString *error) {
+bool Jvm::start(QString *error, const QByteArray &protocol) {
   QElapsedTimer timer;
   timer.start();
   QByteArray lib = qgetenv("M65KIO_LIB");
@@ -145,6 +145,10 @@ bool Jvm::start(QString *error) {
     {const_cast<char *>("error"), const_cast<char *>("(JILjava/lang/String;)V"), reinterpret_cast<void *>(native_error)},
   };
   if (m_env->RegisterNatives(callbacks, natives, std::size(natives)) != JNI_OK) return fail("RegisterNatives failed");
+  jmethodID setProtocol = m_env->GetStaticMethodID(m_bridge, "setProtocol", "(Ljava/lang/String;)V");
+  if (!setProtocol) return fail("setProtocol not found");
+  m_env->CallStaticVoidMethod(m_bridge, setProtocol, m_env->NewStringUTF(protocol.constData()));
+  if (m_env->ExceptionCheck()) return fail("unknown protocol");
   qCInfo(KIO_M65) << "VM started from" << lib << "in" << timer.elapsed() << "ms";
   return true;
 }

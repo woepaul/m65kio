@@ -25,6 +25,7 @@ enum Code {
   CANCELLED = 12,
   READ_ONLY = 13,
   UNSUPPORTED = 14,
+  NOT_IN_IMAGE = 15,
 };
 
 // Receives the callbacks of one operation (the worker). Times in seconds since the epoch.
@@ -42,8 +43,9 @@ public:
 
 class Jvm {
 public:
-  // The VM of this process, started on first use; nullptr (and *error set) if that failed.
-  static Jvm *instance(QString *error);
+  // The VM of this process, started on first use for `protocol` (m65, d64, ... d82: the bridge
+  // serves one per process); nullptr (and *error set) if that failed.
+  static Jvm *instance(QString *error, const QByteArray &protocol);
 
   int stat(Receiver *r, const QString &path) { return call(m_stat, r, path); }
   int listDir(Receiver *r, const QString &path) { return call(m_listDir, r, path); }
@@ -70,7 +72,7 @@ public:
 
 private:
   Jvm() = default;
-  bool start(QString *error);
+  bool start(QString *error, const QByteArray &protocol);
 
   // Calls a static Bridge method (ctx, args...) -> int; QString arguments become Java strings.
   template <typename... Args>

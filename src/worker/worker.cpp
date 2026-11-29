@@ -18,7 +18,9 @@ using KIO::WorkerResult;
 
 class M65Worker : public KIO::WorkerBase, private m65kio::Receiver {
 public:
-  M65Worker(const QByteArray &pool, const QByteArray &app) : WorkerBase("m65", pool, app) {}
+  // protocol: m65 (the card), or d64, d71, d81, d80, d82 (disk images on this computer)
+  M65Worker(const QByteArray &protocol, const QByteArray &pool, const QByteArray &app)
+      : WorkerBase(protocol, pool, app), m_protocol(protocol) {}
 
   WorkerResult stat(const QUrl &url) override {
     return run("stat", url, [&](m65kio::Jvm *j) { return j->stat(this, path(url)); }, [&] {
@@ -122,7 +124,7 @@ private:
     QElapsedTimer timer;
     timer.start();
     QString startError;
-    m65kio::Jvm *jvm = m65kio::Jvm::instance(&startError);
+    m65kio::Jvm *jvm = m65kio::Jvm::instance(&startError, m_protocol);
     if (!jvm) return WorkerResult::fail(KIO::ERR_WORKER_DEFINED, startError);
     m_errorCode = m65kio::OK;
     m_errorText.clear();
@@ -131,6 +133,11 @@ private:
     qCDebug(KIO_M65) << name << url.path() << "rc" << rc << timer.elapsed() << "ms";
     if (rc == m65kio::OK) {
       done();
+      return WorkerResult::pass();
+    }
+    if (rc == m65kio::NOT_IN_IMAGE) {
+      // d81:/home/paul (e.g. going up from an image): the local folder, as KDE's archive workers do
+      redirection(QUrl::fromLocalFile(url.path()));
       return WorkerResult::pass();
     }
     return failure(url);
@@ -203,6 +210,7 @@ private:
     m_errorText = message;
   }
 
+  const QByteArray m_protocol;
   QElapsedTimer m_putTimer;
   qint64 m_firstData = -1;
   qint64 m_received = 0;
@@ -227,7 +235,7 @@ extern "C" Q_DECL_EXPORT int kdemain(int argc, char **argv) {
     fprintf(stderr, "Usage: kio_m65 protocol domain-socket1 domain-socket2\n");
     return -1;
   }
-  M65Worker worker(argv[2], argv[3]);
+  M65Worker worker(argv[1], argv[2], argv[3]);
   worker.dispatchLoop();
   worker.release();
   return 0;

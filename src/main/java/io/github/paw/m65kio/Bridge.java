@@ -44,6 +44,8 @@ public final class Bridge {
   public static final int READ_ONLY = 13;
   /** Not possible here (e.g. a move into a disk image): KIO falls back (copy and delete). */
   public static final int UNSUPPORTED = 14;
+  /** A disk image protocol's path that leads into no image: the worker redirects to file:. */
+  public static final int NOT_IN_IMAGE = 15;
 
   private Bridge() {}
 
@@ -100,8 +102,18 @@ public final class Bridge {
     return OK;
   }
 
-  /** The operations of this worker process, with the session they share. */
-  private static final Ops OPS = new Ops(CardSource.fromEnvironment());
+  /**
+   * The operations of this worker process, with what they keep open. A kioworker process serves
+   * one protocol: {@code m65} (the default) or a disk image protocol ({@link #setProtocol}).
+   */
+  private static Ops OPS = new Ops(CardSource.fromEnvironment());
+
+  /** Chooses the protocol this worker process serves: {@code m65}, or {@code d64} ... {@code d82}. */
+  public static void setProtocol(String protocol) {
+    OPS.release();
+    OPS = protocol.equalsIgnoreCase("m65") ? new Ops(CardSource.fromEnvironment())
+        : new Ops(new LocalImages(protocol));
+  }
 
   private static Ops ops() {
     return OPS;
@@ -129,6 +141,7 @@ public final class Bridge {
   /** The error code for an exception from an operation. */
   static int code(Throwable e) {
     return switch (e) {
+      case LocalImages.NotInImageException _ -> NOT_IN_IMAGE;
       case NoSuchFileException _ -> DOES_NOT_EXIST;
       case Ops.AlreadyExistsException x -> x.directory() ? DIR_ALREADY_EXISTS : FILE_ALREADY_EXISTS;
       case FileAlreadyExistsException _ -> FILE_ALREADY_EXISTS;

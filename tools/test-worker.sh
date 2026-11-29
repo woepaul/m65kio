@@ -81,6 +81,18 @@ $K copy m65:/GAMES/BIG.PRG m65:/GAMES/BIG2.PRG
 check "copy card -> card" "300000" "$(kioclient stat m65:/GAMES/BIG2.PRG | awk '$1 == "SIZE" { print $2 }')"
 $K remove m65:/GAMES/DISK.D81:/tools
 check "remove folder in image" "" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$')"
+# disk images on this computer (d81: protocol, as Dolphin opens a clicked image)
+LOCAL="$TMP/local"
+mkdir -p "$LOCAL"
+kioclient cat m65:/GAMES/DISK.D81 > "$LOCAL/disk.d81"
+$K copy "$TMP/hello.prg" "d81:$LOCAL/disk.d81/"
+$K mkdir "d81:$LOCAL/disk.d81/sub"
+$K copy "$TMP/hello.prg" "d81:$LOCAL/disk.d81/sub/"
+check "d81: local image" "hello sub" "$(kioclient ls "d81:$LOCAL/disk.d81" | grep -v '^\.$' | sort | xargs)"
+check "d81: subfolder" "hello" "$(kioclient ls "d81:$LOCAL/disk.d81/sub" | grep -v '^\.$')"
+kioclient cat "d81:$LOCAL/disk.d81/sub/hello" > "$TMP/hello.local"
+check "d81: cat" "same" "$(cmp -s "$TMP/hello.prg" "$TMP/hello.local" && echo same || echo different)"
+check "d81: outside an image redirects to the folder" "disk.d81" "$(kioclient ls "d81:$LOCAL" | grep -x disk.d81)"
 check "image still clean (fsck)" "ok" "$(fsck.fat -n "$IMG" >/dev/null 2>&1 && echo ok || fsck.fat -n "$IMG" 2>&1 | tail -3)"
 
 [[ $fails == 0 ]] && echo "== all passed" || { echo "== $fails failed"; exit 1; }

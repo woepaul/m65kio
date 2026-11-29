@@ -13,7 +13,9 @@ this machine's KF6 setup. The worker finds the MEGA65 like the m65 tools
 (`Mega65Finder` in m65fs, not released yet: m65kio builds against m65fs's snapshot, CI from its
 main branch). Sessions are kept for a second between
 operations (KIO timeout special command). Inside disk images on the card
-(`m65:/GAMES/x.d81:/`): read, write, copy, move, folders in D81s (2026-11-30, tested on images). Next steps: disk images (`d81:` etc., after m65fs
+(`m65:/GAMES/x.d81:/`): read, write, copy, move, folders in D81s (2026-11-30, tried by the user in
+Dolphin on the MEGA65). Local images through `d64:`...`d82:` (open with a click, as archives);
+images on the card through the right-click "Open as Folder". Next steps: disk images (`d81:` etc., after m65fs
 M11), a system install for Dolphin without `QT_PLUGIN_PATH`, an m65fs release (0.4.0) so
 m65kio builds against a release again.
 

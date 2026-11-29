@@ -5,6 +5,7 @@
       "jniAccessible": true,
       "methods": [
         { "name": "m65fsInstalled", "parameterTypes": [] },
+        { "name": "setProtocol", "parameterTypes": ["java.lang.String"] },
         { "name": "stat", "parameterTypes": ["long", "java.lang.String"] },
         { "name": "listDir", "parameterTypes": ["long", "java.lang.String"] },
         { "name": "get", "parameterTypes": ["long", "java.lang.String"] },

@@ -186,6 +186,23 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
   first. Copies into an image get m65fs's `deriveName` (`game.prg` -> `game`); renames across
   the boundary are "unsupported" (KIO then copies); times inside images are ignored.
   `formatEmptyImages` is on, so Dolphin's empty new `x.d81` is a formatted image.
+- **Dolphin opens a file as a folder only if it is local** (`DolphinView::openItemAsFolderUrl`:
+  `browseThroughArchives && item.isFile() && url.isLocalFile()`; that setting, "Browse
+  compressed files as folders", is off by default), then the scheme becomes the
+  protocol whose `archiveMimetype` matches: `file:/x.d81` -> `d81:/x.d81`). For m65: files a
+  click always means "open with an application", whatever the worker declares. Hence: the
+  plugin also serves `d64:`, `d71:`, `d81:`, `d80:`, `d82:` with `archiveMimetype`
+  (shared-mime-info has `application/x-commodore-d64-disk` etc., nothing to ship), and a
+  service menu (`src/worker/m65kio-open-image.desktop`, `X-KDE-Protocols=m65`) runs
+  `dolphin URL:/` for images on the card. A Dolphin patch (allow it when the archive protocol
+  is the item's own) would be the clean fix; not proposed yet.
+- Local image URLs are archive-style: Dolphin builds `d81:/home/x.d81/sub` (KIO appends child
+  names with `/`), so the image is the first path component that is a regular file
+  (`LocalImages`); `x.d81:/sub` works too. Outside an image (`d81:/home`, going up) the worker
+  redirects to `file:`. One kioworker process serves one protocol: the worker passes its
+  protocol (kioworker's argv[1]) to `Bridge.setProtocol` once.
+- Service menu Exec: the desktop entry spec allows only double quotes, `$` and `"` escaped
+  (`desktop-file-validate`); user service menus must be executable.
 - With a non-system prefix (`~/.local`) ECM installs plugins to `lib64/plugins`, not
   `lib64/qt6/plugins`; `QT_PLUGIN_PATH` must name it. kioclient spawns kioworker itself and
   passes its environment on (so `M65_IMAGE`, `QT_PLUGIN_PATH` work); Dolphin would need them

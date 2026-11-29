@@ -20,6 +20,11 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
   delete, create folders in D81s. Names are shown as Unicode (PETSCII, lower/upper case set as
   in VICE's c1541); files copied in get a CBM name (`game.prg` becomes the PRG file `game`,
   `notes.seq` the SEQ file `notes`). A new empty file named `x.d81` becomes an empty disk.
+- **Disk images on this computer too:** with Dolphin's "Browse compressed files as folders"
+  (Settings → Configure Dolphin → Interface; off by default), a click on a local `.d64`, `.d71`, `.d81`, `.d80` or `.d82` opens it like a zip
+  file (`d81:/home/you/game.d81`), with the same reading and writing as on the card. No MEGA65
+  needed. For images on the card, right-click → **Open as Folder** (Dolphin opens only local
+  archives with a click).
 - **Files stay contiguous:** like the m65 tools, m65kio never fragments a file (some cores and
   the hypervisor can't use fragmented files).
 - **Real progress:** files are written to the card as the data arrives, so Dolphin's progress
@@ -58,8 +63,8 @@ cmake --build build && cmake --install build
 tools/test-worker.sh        # end-to-end test with kioclient on a small card image
 ```
 
-This installs the worker plugin into `~/.local/lib64/plugins/kf6/kio` and the library into
-`~/.local/lib64/m65kio`. KDE programs find the plugin if that directory is on
+This installs the worker plugin into `~/.local/lib64/plugins/kf6/kio`, the library into
+`~/.local/lib64/m65kio` and the "Open as Folder" menu entry into `~/.local/share/kio/servicemenus`. KDE programs find the plugin if that directory is on
 `QT_PLUGIN_PATH`:
 
 ```sh
@@ -73,8 +78,9 @@ To make that permanent, set `QT_PLUGIN_PATH` for your Plasma session (for exampl
 
 Open `m65:/` in Dolphin (or any KDE file dialog). Paths are those of the card: `m65:/GAMES`,
 `m65:/LABS/KIOTESTS/file.prg`. Names are case-insensitive, as on the card. Inside a disk image,
-add `:/` after the image's name: `m65:/GAMES/game.d81:/` (names there are case-sensitive, as on
-the drive).
+add `:/` after the image's name: `m65:/GAMES/game.d81:/`, or right-click the image → Open as
+Folder (names there are case-sensitive, as on the drive). Local images open with a click, or as
+`d81:/path/to/game.d81` (`d64:`, `d71:`, `d80:`, `d82:` likewise).
 
 From a terminal:
 

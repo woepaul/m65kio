@@ -20,6 +20,121 @@
             "makedir": true,
             "deleting": true,
             "moving": true
+        },
+        "d64": {
+            "protocol": "d64",
+            "Class": ":local",
+            "Icon": "media-floppy",
+            "archiveMimetype": [
+                "application/x-commodore-d64-disk"
+            ],
+            "input": "filesystem",
+            "output": "filesystem",
+            "listing": [
+                "Name",
+                "Type",
+                "Size",
+                "Date",
+                "Access"
+            ],
+            "reading": true,
+            "writing": true,
+            "makedir": true,
+            "deleting": true,
+            "moving": true,
+            "determineMimetypeFromExtension": true
+        },
+        "d71": {
+            "protocol": "d71",
+            "Class": ":local",
+            "Icon": "media-floppy",
+            "archiveMimetype": [
+                "application/x-commodore-d71-disk"
+            ],
+            "input": "filesystem",
+            "output": "filesystem",
+            "listing": [
+                "Name",
+                "Type",
+                "Size",
+                "Date",
+                "Access"
+            ],
+            "reading": true,
+            "writing": true,
+            "makedir": true,
+            "deleting": true,
+            "moving": true,
+            "determineMimetypeFromExtension": true
+        },
+        "d81": {
+            "protocol": "d81",
+            "Class": ":local",
+            "Icon": "media-floppy",
+            "archiveMimetype": [
+                "application/x-commodore-d81-disk"
+            ],
+            "input": "filesystem",
+            "output": "filesystem",
+            "listing": [
+                "Name",
+                "Type",
+                "Size",
+                "Date",
+                "Access"
+            ],
+            "reading": true,
+            "writing": true,
+            "makedir": true,
+            "deleting": true,
+            "moving": true,
+            "determineMimetypeFromExtension": true
+        },
+        "d80": {
+            "protocol": "d80",
+            "Class": ":local",
+            "Icon": "media-floppy",
+            "archiveMimetype": [
+                "application/x-commodore-d80-disk"
+            ],
+            "input": "filesystem",
+            "output": "filesystem",
+            "listing": [
+                "Name",
+                "Type",
+                "Size",
+                "Date",
+                "Access"
+            ],
+            "reading": true,
+            "writing": true,
+            "makedir": true,
+            "deleting": true,
+            "moving": true,
+            "determineMimetypeFromExtension": true
+        },
+        "d82": {
+            "protocol": "d82",
+            "Class": ":local",
+            "Icon": "media-floppy",
+            "archiveMimetype": [
+                "application/x-commodore-d82-disk"
+            ],
+            "input": "filesystem",
+            "output": "filesystem",
+            "listing": [
+                "Name",
+                "Type",
+                "Size",
+                "Date",
+                "Access"
+            ],
+            "reading": true,
+            "writing": true,
+            "makedir": true,
+            "deleting": true,
+            "moving": true,
+            "determineMimetypeFromExtension": true
         }
     }
 }

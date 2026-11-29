@@ -1,8 +1,6 @@
 package io.github.paw.m65kio;
 
 import io.github.paw.m65fs.cbm.nio.CbmFileSystem;
-import io.github.paw.m65fs.cbm.nio.CbmFileSystemProvider;
-import io.github.paw.m65fs.cbm.nio.ImagePath;
 import io.github.paw.m65fs.nio.Mega65FileSystem;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -12,131 +10,43 @@ import java.nio.file.Files;
 import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
-import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The KIO operations on the card, written against NIO paths, also inside disk images on the
- * card ({@code /GAMES/x.d81:/intro}, m65fs's {@link ImagePath} syntax).
- *
- * <p>The session (the open card file system, with its directory and FAT caches) stays open
- * between operations, until {@link #release()}: the worker releases it after a second without
- * commands, so the MEGA65's helper is free again for other clients (the m65 tools) soon, while
- * a burst of operations (Dolphin stats the whole path on every drag event, KIO copies or deletes
- * a folder file by file) shares one session. The disk image last used stays open with it: a
- * changed image is written back to the card when it is closed, so once per burst, not once per
- * file. Errors are exceptions; {@link Bridge} maps them to KIO errors.
+ * The KIO operations, written against NIO paths: on the card and inside disk images on it
+ * ({@link CardLocator}), or inside disk images on this computer ({@link LocalImages}). What is
+ * opened stays open between operations until {@link #release()} (the worker calls it after a
+ * second without commands). Errors are exceptions; {@link Bridge} maps them to KIO errors.
  */
 final class Ops {
 
   /** Block size for get: one data() call per block. */
   static final int BLOCK = 64 * 1024;
 
-  private final CardSource source;
-  private Mega65FileSystem session;
-  private boolean writable;
-
-  /** The disk image open on the card (or null), its card file's identity, and whether writable. */
-  private CbmFileSystem image;
-  private String imageKey;
-  private boolean imageWritable;
+  private final Locator locator;
 
   Ops(CardSource source) {
-    this.source = source;
+    this(new CardLocator(source));
   }
 
-  /** The open session, opened (or reopened writable) if needed. */
-  private Mega65FileSystem session(boolean write) throws IOException {
-    if (session != null && session.isOpen() && (writable || !write)) {
-      return session;
-    }
-    release();
-    session = source.open(write);
-    writable = write;
-    return session;
+  Ops(Locator locator) {
+    this.locator = locator;
   }
 
-  /**
-   * Closes the session, if one is open (the helper keeps running for the next one); a disk image
-   * open on it first, which writes its changes to the card.
-   */
+  /** Closes what is open: the card session and a disk image (writing its changes). */
   void release() {
-    try {
-      closeImage();
-    } catch (IOException _) {
-      // the image's changes could not be written; the card keeps the old image
-    } finally {
-      if (session != null) {
-        try {
-          session.close();
-        } catch (IOException _) {
-          // the next operation opens a new one
-        }
-        session = null;
-      }
-    }
+    locator.release();
   }
 
-  /** Closes the open disk image, writing its changes to the card. */
-  private void closeImage() throws IOException {
-    if (image != null) {
-      var i = image;
-      image = null;
-      imageKey = null;
-      i.close();
-    }
-  }
-
-  /** Whether a session is open (for tests). */
+  /** Whether something is open (for tests). */
   boolean hasSession() {
-    return session != null && session.isOpen();
+    return locator.isOpen();
   }
 
-  /**
-   * The path a KIO path names: on the card, or inside a disk image on the card (opened, or
-   * reused if it is the one open). A card operation that could see or change the open image as a
-   * file (any write, or a read of the image file itself) closes it first, so its changes are on
-   * the card.
-   */
   private Path resolve(String path, boolean write) throws IOException {
-    var card = session(write);
-    var inImage = ImagePath.of(normalize(path));
-    if (inImage.isEmpty()) {
-      var p = card.getPath(normalize(path));
-      if (image != null && (write || isImageFile(p))) {
-        closeImage();
-      }
-      return p;
-    }
-    var file = card.getPath(inImage.get().image());
-    var key = key(file);
-    if (image == null || !key.equals(imageKey) || (write && !imageWritable)) {
-      closeImage();
-      var channel = write ? Files.newByteChannel(file, StandardOpenOption.READ, StandardOpenOption.WRITE)
-          : Files.newByteChannel(file, StandardOpenOption.READ);
-      try {
-        image = CbmFileSystemProvider.newFileSystem(channel, Map.of("readOnly", !write));
-      } catch (IOException | RuntimeException e) {
-        channel.close();
-        throw e;
-      }
-      imageKey = key;
-      imageWritable = write;
-    }
-    return image.getPath(inImage.get().innerPath());
-  }
-
-  private boolean isImageFile(Path cardPath) throws IOException {
-    return Files.exists(cardPath) && key(cardPath).equals(imageKey);
-  }
-
-  /** A card file's identity: its path as stored (names on the card are case-insensitive). */
-  private static String key(Path cardPath) throws IOException {
-    return lower(cardPath.toRealPath().toString());
+    return locator.resolve(normalize(path), write);
   }
 
   private static boolean inImage(Path p) {
@@ -275,7 +185,8 @@ final class Ops {
       }
       return;
     }
-    if (ImagePath.of(normalize(to)).isPresent() && Files.size(src) > MAX_IMAGE_FILE) {
+    boolean intoImage = !locator.fileSystemKey(normalize(to)).isEmpty();  // ("" is the card)
+    if (intoImage && Files.size(src) > MAX_IMAGE_FILE) {
       throw new io.github.paw.m65fs.cbm.DiskFullException(from + " is too large for a disk image");
     }
     var data = Files.readAllBytes(src);
@@ -287,10 +198,9 @@ final class Ops {
     }
   }
 
-  /** Whether both paths are on the card, or in the same disk image. */
-  private static boolean sameFileSystem(String a, String b) {
-    return ImagePath.of(normalize(a)).map(i -> lower(i.image()))
-        .equals(ImagePath.of(normalize(b)).map(i -> lower(i.image())));
+  /** Whether both paths are on the same file system (the card, or one disk image). */
+  private boolean sameFileSystem(String a, String b) throws IOException {
+    return locator.fileSystemKey(normalize(a)).equals(locator.fileSystemKey(normalize(b)));
   }
 
   /** In a disk image: the derived CBM name for a file of another system ({@code game.prg} -> {@code game}). */
@@ -352,10 +262,6 @@ final class Ops {
     if (!inImage(p)) { // disk images hold no times
       Files.setLastModifiedTime(p, FileTime.from(mtime, TimeUnit.SECONDS));
     }
-  }
-
-  private static String lower(String s) {
-    return s.toLowerCase(Locale.ROOT);
   }
 
   private static String normalize(String path) {

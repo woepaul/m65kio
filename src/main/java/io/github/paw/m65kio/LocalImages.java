@@ -1,0 +1,106 @@
+package io.github.paw.m65kio;
+
+import io.github.paw.m65fs.cbm.nio.CbmFileSystem;
+import io.github.paw.m65fs.cbm.nio.CbmFileSystemProvider;
+import io.github.paw.m65fs.cbm.nio.ImagePath;
+import java.io.IOException;
+import java.nio.file.FileSystemNotFoundException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.spi.FileSystemProvider;
+import java.util.Map;
+
+/**
+ * {@code d64:}, {@code d71:}, {@code d81:}, {@code d80:}, {@code d82:} paths: disk images on this
+ * computer, no MEGA65 involved. Dolphin opens a clicked {@code /home/x.d81} as
+ * {@code d81:/home/x.d81} (the protocol declares the image's MIME type as an archive), and the
+ * folders inside as {@code d81:/home/x.d81/sub}: the image is the first path component that is a
+ * regular file, as for KDE's archive workers. m65fs's {@code /home/x.d81:/sub} works too. A path
+ * that leads into no image is a {@link NotInImageException} (the worker redirects to
+ * {@code file:}). The image last used stays open until {@link #release()}; its changes are
+ * written to the file then.
+ */
+final class LocalImages implements Locator {
+
+  private final CbmFileSystemProvider provider;
+  private CbmFileSystem image;
+  private Path imageFile;
+  private boolean imageWritable;
+
+  /** @param protocol the KIO protocol, the scheme of m65fs's provider ({@code d81} ...) */
+  LocalImages(String protocol) {
+    this.provider = FileSystemProvider.installedProviders().stream()
+        .filter(p -> p instanceof CbmFileSystemProvider && p.getScheme().equalsIgnoreCase(protocol))
+        .map(p -> (CbmFileSystemProvider) p)
+        .findFirst()
+        .orElseThrow(() -> new FileSystemNotFoundException("no m65fs disk image provider for " + protocol));
+  }
+
+  /** The image file and the path inside it. */
+  private record Split(Path image, String inner) {}
+
+  private static Split split(String path) throws IOException {
+    var withColon = ImagePath.of(path);
+    if (withColon.isPresent()) {
+      return new Split(Path.of(withColon.get().image()), withColon.get().innerPath());
+    }
+    var p = Path.of(path).toAbsolutePath().normalize();
+    for (int n = 1; n <= p.getNameCount(); n++) {
+      var prefix = p.getRoot().resolve(p.subpath(0, n));
+      if (Files.isRegularFile(prefix)) {
+        var inner = n == p.getNameCount() ? "/" : "/" + p.subpath(n, p.getNameCount()).toString();
+        return new Split(prefix, inner);
+      }
+      if (!Files.isDirectory(prefix)) {
+        break;
+      }
+    }
+    throw new NotInImageException(path);
+  }
+
+  @Override
+  public Path resolve(String path, boolean write) throws IOException {
+    var s = split(path);
+    var file = s.image().toRealPath();
+    if (image == null || !file.equals(imageFile) || (write && !imageWritable)) {
+      release();
+      image = provider.newFileSystem(file, Map.of("readOnly", !write));
+      imageFile = file;
+      imageWritable = write;
+    }
+    return image.getPath(s.inner());
+  }
+
+  @Override
+  public String fileSystemKey(String path) throws IOException {
+    return split(path).image().toRealPath().toString();
+  }
+
+  @Override
+  public void release() {
+    if (image != null) {
+      var i = image;
+      image = null;
+      imageFile = null;
+      try {
+        i.close();
+      } catch (IOException _) {
+        // the changes could not be written; the file keeps its old content
+      }
+    }
+  }
+
+  @Override
+  public boolean isOpen() {
+    return image != null;
+  }
+
+  /** The path leads into no disk image (e.g. {@code d81:/home}, going up from an image). */
+  static final class NotInImageException extends IOException {
+    private static final long serialVersionUID = 1L;
+
+    NotInImageException(String path) {
+      super(path);
+    }
+  }
+}

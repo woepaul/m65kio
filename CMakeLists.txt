@@ -39,3 +39,8 @@ if(EXISTS "${M65KIO_NATIVE_LIB}")
 else()
   message(WARNING "${M65KIO_NATIVE_LIB} not found (run tools/build-native.sh): not installed")
 endif()
+
+# Right-click "Open as Folder" for disk images on m65: (Dolphin opens only local archives as
+# folders on a click). Service menus in user directories must be executable.
+install(FILES src/worker/m65kio-open-image.desktop DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
+  PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)

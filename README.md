@@ -23,6 +23,21 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
 - **Disk images on this computer too:** the same menu entry opens a local `.d64`, `.d71`,
   `.d81`, `.d80` or `.d82` as a folder (`d81:/home/you/game.d81`), with the same reading and
   writing, no MEGA65 needed.
+- **Disk name and ID:** every image shows a file `__HEADER__` with three lines: the disk name,
+  the disk ID and the DOS type, as `DIR` shows them (`new disk`, `00`, `3d`). Open it in Kate,
+  change it and save: the disk is renamed (on the card and locally; a name longer than 16
+  characters is cut).
+- **BASIC programs as text:** right-click a BASIC program, "m65: Edit as BASIC text", and it
+  opens in your text editor as a listing (`10 PRINT "HELLO"`, keywords in capitals, `{clr}`-style
+  names for control codes, as `m65.cat -b`). Save, and the text is tokenized back into the
+  program (same load address and BASIC dialect: C64, C128, MEGA65, PET, Plus/4). Inside disk
+  images the entry is offered only on BASIC programs; on the card on every `.prg` (a machine
+  code program says "not a BASIC program"). A line without a number, or numbers that don't
+  increase, aren't saved; the error says which line.
+- **PETSCII text:** right-click a SEQ file (in a disk image) or a `.seq` file (on the card), "m65:
+  Edit as PETSCII text" (lower/upper case set, mixed-case text) or "… (upper case set)"
+  (capitals and graphics). Line ends become normal lines, control codes `{clr}`, `{red}` …;
+  saving converts back, and an unchanged text saves byte for byte the same.
 - **Short type names:** disk images show as "C1581 floppy image" (D64: C1541, D71: C1571,
   D80: C8050, D82: C8250) instead of "Commodore 1581 floppy disk image".
 - **New disk images:** `tools/install-templates.sh` puts "Create New" templates into your
@@ -79,8 +94,15 @@ This installs the worker plugin into `~/.local/lib64/plugins/kf6/kio`, the libra
 QT_PLUGIN_PATH=~/.local/lib64/plugins dolphin --new-window m65:/
 ```
 
-To make that permanent, set `QT_PLUGIN_PATH` for your Plasma session (for example in
-`~/.config/plasma-workspace/env/m65kio.sh`), or install with `-DCMAKE_INSTALL_PREFIX=/usr`.
+To make that permanent, set it for the whole session, including KDE's background services
+(kiod6 uploads files edited in non-KDE programs such as gvim, kio-fuse serves them as files):
+`~/.config/environment.d/m65kio.conf` with
+
+```
+QT_PLUGIN_PATH=${HOME}/.local/lib64/plugins:/usr/lib64/qt6/plugins
+```
+
+then log out and in again. Or install with `-DCMAKE_INSTALL_PREFIX=/usr`.
 
 ## Using it
 

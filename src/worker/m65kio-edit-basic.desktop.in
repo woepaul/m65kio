@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Service
+# BASIC programs in disk images (the worker marks them application/x-cbm-basic) and *.prg files
+# on the card (by name; machine code there gives "not a BASIC program")
+MimeType=application/x-cbm-basic;application/x-cbm-prg;
+X-KDE-Protocols=m65,d64,d71,d81,d80,d82
+X-KDE-Priority=TopLevel
+Actions=editAsBasicText
+
+[Desktop Action editAsBasicText]
+Name=m65: Edit as BASIC text
+Icon=document-edit
+Exec=@M65KIO_EDIT_AS@ .__BASIC__ %u

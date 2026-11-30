@@ -23,7 +23,7 @@ typedef struct {
 static worker *W(jlong ctx) { return (worker *) (intptr_t) ctx; }
 
 static void JNICALL list_entry(JNIEnv *env, jclass c, jlong ctx, jstring name, jlong size,
-                               jlong mtime, jboolean is_dir, jstring type) {
+                               jlong mtime, jboolean is_dir, jstring type, jstring mime) {
   const char *s = (*env)->GetStringUTFChars(env, name, NULL);
   printf("  %s %-12s %10lld  mtime %lld\n", is_dir ? "d" : "-", s, (long long) size, (long long) mtime);
   (*env)->ReleaseStringUTFChars(env, name, s);
@@ -31,7 +31,7 @@ static void JNICALL list_entry(JNIEnv *env, jclass c, jlong ctx, jstring name, j
 }
 
 static void JNICALL stat_entry(JNIEnv *env, jclass c, jlong ctx, jstring name, jlong size,
-                               jlong mtime, jboolean is_dir, jstring type) {
+                               jlong mtime, jboolean is_dir, jstring type, jstring mime) {
   const char *s = (*env)->GetStringUTFChars(env, name, NULL);
   snprintf(W(ctx)->name, sizeof W(ctx)->name, "%s", s);
   (*env)->ReleaseStringUTFChars(env, name, s);
@@ -110,8 +110,8 @@ int main(int argc, char **argv) {
   jmethodID get = (*env)->GetStaticMethodID(env, bridge, "get", "(JLjava/lang/String;)I");
   if (!installed || !stat || !list || !get) return fail(env, "GetStaticMethodID (JNI metadata?)");
   JNINativeMethod natives[] = {
-    { "listEntry", "(JLjava/lang/String;JJZLjava/lang/String;)V", (void *) list_entry },
-    { "statEntry", "(JLjava/lang/String;JJZLjava/lang/String;)V", (void *) stat_entry },
+    { "listEntry", "(JLjava/lang/String;JJZLjava/lang/String;Ljava/lang/String;)V", (void *) list_entry },
+    { "statEntry", "(JLjava/lang/String;JJZLjava/lang/String;Ljava/lang/String;)V", (void *) stat_entry },
     { "totalSize", "(JJ)V", (void *) total_size },
     { "data", "(J[BI)V", (void *) data },
     { "error", "(JILjava/lang/String;)V", (void *) error },

@@ -82,9 +82,9 @@ class OpsTest {
     }
   }
 
-  record Entry(String name, long size, long mtime, boolean isDir, String type) {
+  record Entry(String name, long size, long mtime, boolean isDir, String type, String mime) {
     Entry(String name, long size, long mtime, boolean isDir) {
-      this(name, size, mtime, isDir, null);
+      this(name, size, mtime, isDir, null, null);
     }
   }
 
@@ -104,6 +104,15 @@ class OpsTest {
       return this;
     }
 
+    Recorder send(byte[] block) {
+      toSend.add(block);
+      return this;
+    }
+
+    byte[] bytes() {
+      return data.toByteArray();
+    }
+
     @Override
     public byte[] readData() {
       var b = toSend.poll();
@@ -111,13 +120,13 @@ class OpsTest {
     }
 
     @Override
-    public void listEntry(String name, long size, long mtime, boolean isDir, String type) {
-      listed.add(new Entry(name, size, mtime, isDir, type));
+    public void listEntry(String name, long size, long mtime, boolean isDir, String type, String mime) {
+      listed.add(new Entry(name, size, mtime, isDir, type, mime));
     }
 
     @Override
-    public void statEntry(String name, long size, long mtime, boolean isDir, String type) {
-      stated.add(new Entry(name, size, mtime, isDir, type));
+    public void statEntry(String name, long size, long mtime, boolean isDir, String type, String mime) {
+      stated.add(new Entry(name, size, mtime, isDir, type, mime));
     }
 
     @Override
@@ -283,15 +292,27 @@ class OpsTest {
   }
 
   @Test
+  void headerOfADiskImageOnTheCard() throws IOException {
+    var g = new Recorder();
+    ops().get("/GAMES/disk.d81:/__HEADER__", g);
+    assertEquals("new disk\n00\n3d\n", g.data.toString());
+    ops().put("/GAMES/disk.d81:/__HEADER__", true, -1, new Recorder().send("my games\nmg\n3d\n"));
+    ops().release();  // written back to the card
+    var g2 = new Recorder();
+    ops().get("/GAMES/disk.d81:/__HEADER__", g2);
+    assertEquals("my games\nmg\n3d\n", g2.data.toString());
+  }
+
+  @Test
   void insideADiskImage() throws IOException {
     var r = new Recorder();
     ops().listDir("/games/DISK.D81:/", r);
-    assertEquals(List.of("."), r.listed.stream().map(Entry::name).toList());
+    assertEquals(List.of(".", "__HEADER__"), r.listed.stream().map(Entry::name).toList());
     ops().put("/GAMES/disk.d81:/Hello.PRG", false, 1_700_000_000L, new Recorder().send("10 PRINT"));
     ops().put("/GAMES/disk.d81:/notes.seq", false, -1, new Recorder().send("some text"));
     var r2 = new Recorder();
     ops().listDir("/GAMES/disk.d81:", r2);  // (no slash after the colon: the same)
-    assertEquals(List.of(".", "hello", "notes"), r2.listed.stream().map(Entry::name).sorted().toList());
+    assertEquals(List.of(".", "__HEADER__", "hello", "notes"), r2.listed.stream().map(Entry::name).sorted().toList());
     assertEquals(List.of("hello PRG", "notes SEQ"), r2.listed.stream().filter(e -> e.type() != null)
         .map(e -> e.name() + " " + e.type()).sorted().toList());
     var g = new Recorder();
@@ -340,7 +361,7 @@ class OpsTest {
     ops().put("/NEW.D81", false, -1, new Recorder());  // Dolphin's "new empty file"
     var r = new Recorder();
     ops().listDir("/NEW.D81:/", r);
-    assertEquals(List.of("."), r.listed.stream().map(Entry::name).toList());
+    assertEquals(List.of(".", "__HEADER__"), r.listed.stream().map(Entry::name).toList());
     var st = new Recorder();
     ops().stat("/NEW.D81", st);
     assertEquals(819_200, st.stated.getFirst().size());

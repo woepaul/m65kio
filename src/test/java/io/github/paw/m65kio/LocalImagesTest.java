@@ -1,10 +1,14 @@
 package io.github.paw.m65kio;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.paw.m65fs.cbm.BasicLister.Dialect;
+import io.github.paw.m65fs.cbm.BasicTokenizer;
 import io.github.paw.m65fs.cbm.EmptyImage;
+import io.github.paw.m65fs.cbm.Petscii;
 import java.io.IOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -48,11 +52,11 @@ class LocalImagesTest {
 
   @Test
   void browseLikeAnArchive() throws IOException {
-    assertEquals(List.of("."), names(base));
+    assertEquals(List.of(".", "__HEADER__"), names(base));
     ops.put(base + "/Hello.PRG", false, -1, new OpsTest.Recorder().send("10 PRINT"));
     ops.mkdir(base + "/sub");
     ops.put(base + "/sub/a.seq", false, -1, new OpsTest.Recorder().send("a"));
-    assertEquals(List.of(".", "hello", "sub"), names(base));
+    assertEquals(List.of(".", "__HEADER__", "hello", "sub"), names(base));
     assertEquals(List.of(".", "a"), names(base + "/sub"));
     assertEquals(List.of(".", "a"), names(base + ":/sub"));  // m65fs's syntax works too
     var g = new OpsTest.Recorder();
@@ -86,13 +90,81 @@ class LocalImagesTest {
   }
 
   @Test
+  void basicProgramAsText() throws Exception {
+    byte[] prg = BasicTokenizer.tokenize("10 PRINT \"HELLO\"\n20 GOTO 10\n", Dialect.BASIC_2, Petscii.Charset.UPPER);
+    ops.put(base + "/hello", false, -1, new OpsTest.Recorder().send(prg));
+    ops.put(base + "/code", false, -1, new OpsTest.Recorder().send(new byte[] {0x00, (byte) 0xc0, 0x60}));
+    var r = new OpsTest.Recorder();
+    ops.listDir(base, r);
+    assertEquals(List.of("code null", "hello application/x-cbm-basic"), r.listed.stream()
+        .filter(e -> e.type() != null).map(e -> e.name() + " " + e.mime()).sorted().toList());
+    assertEquals(List.of(".", "__HEADER__", "code", "hello"), names(base));  // the view is not listed
+
+    var s = new OpsTest.Recorder();
+    ops.stat(base + "/hello.__BASIC__", s);
+    assertEquals("hello.__BASIC__ text/plain", s.stated.getFirst().name() + " " + s.stated.getFirst().mime());
+    var g = new OpsTest.Recorder();
+    ops.get(base + "/hello.__BASIC__", g);
+    assertEquals("10 PRINT \"HELLO\"\n20 GOTO 10\n", g.data.toString());
+    assertEquals(g.data.size(), s.stated.getFirst().size());
+
+    ops.put(base + "/hello.__BASIC__", true, -1, new OpsTest.Recorder().send("10 PRINT \"BYE\"\n\n"));
+    var g2 = new OpsTest.Recorder();
+    ops.get(base + "/hello", g2);
+    assertArrayEquals(BasicTokenizer.tokenize("10 PRINT \"BYE\"\n", Dialect.BASIC_2, Petscii.Charset.UPPER),
+        g2.bytes());
+
+    var e = assertThrows(IOException.class,
+        () -> ops.put(base + "/hello.__BASIC__", true, -1, new OpsTest.Recorder().send("PRINT 1\n")));
+    assertTrue(e.getMessage().contains("not saved"), e.getMessage());
+    assertEquals(Bridge.MESSAGE, Bridge.code(e));
+    var notBasic = assertThrows(IOException.class, () -> ops.get(base + "/code.__BASIC__", new OpsTest.Recorder()));
+    assertEquals("code is not a BASIC program", notBasic.getMessage());
+  }
+
+  @Test
+  void petsciiTextInBothSets() throws IOException {
+    byte[] seq = {(byte) 0x93, (byte) 0xc8, 0x45, 0x4c, 0x4c, 0x4f, 0x0d};  // {clr}Hello, CR
+    ops.put(base + "/notes.seq", false, -1, new OpsTest.Recorder().send(seq));
+    var r = new OpsTest.Recorder();
+    ops.listDir(base, r);
+    assertEquals(List.of("notes application/x-cbm-seq"), r.listed.stream()
+        .filter(e -> e.type() != null).map(e -> e.name() + " " + e.mime()).toList());
+    var lower = new OpsTest.Recorder();
+    ops.get(base + "/notes.__TEXT__", lower);
+    assertEquals("{clr}Hello\n", lower.data.toString(java.nio.charset.StandardCharsets.UTF_8));
+    var upper = new OpsTest.Recorder();
+    ops.get(base + "/notes.__TEXT_UPPER__", upper);
+    var u = upper.data.toString(java.nio.charset.StandardCharsets.UTF_8);  // $C8 is a graphic there
+    assertTrue(u.startsWith("{clr}") && u.endsWith("ELLO\n") && !u.contains("H"), u);
+
+    ops.put(base + "/notes.__TEXT__", true, -1, new OpsTest.Recorder().send("Bye\n"));
+    var g = new OpsTest.Recorder();
+    ops.get(base + "/notes", g);
+    assertArrayEquals(new byte[] {(byte) 0xc2, 0x59, 0x45, 0x0d}, g.bytes());
+    var e = assertThrows(IOException.class,
+        () -> ops.put(base + "/notes.__TEXT__", true, -1, new OpsTest.Recorder().send("café\n")));
+    assertEquals("notes: not saved, line 1: 'é' is not in the lower/upper case character set", e.getMessage());
+  }
+
+  @Test
+  void header() throws IOException {
+    ops.put(base + "/__HEADER__", true, -1, new OpsTest.Recorder().send("local\nl1\n3d"));
+    ops.release();
+    try (var v = io.github.paw.m65fs.cbm.CbmVolume.open(Files.newByteChannel(d81))) {
+      assertEquals("LOCAL", new String(v.diskName()));
+      assertEquals("L1", new String(v.diskId()));
+    }
+  }
+
+  @Test
   void emptyFileBecomesAnImage() throws IOException {
     var empty = tmp.resolve("games/new.d64");
     Files.createFile(empty);
     var d64 = new Ops(new LocalImages("d64"));
     var r = new OpsTest.Recorder();
     d64.listDir(empty.toString(), r);
-    assertEquals(List.of("."), r.listed.stream().map(OpsTest.Entry::name).toList());
+    assertEquals(List.of(".", "__HEADER__"), r.listed.stream().map(OpsTest.Entry::name).toList());
     assertEquals(174_848, Files.size(empty));
     var text = tmp.resolve("games/notes.d64");  // not empty: never touched
     Files.writeString(text, "not an image");

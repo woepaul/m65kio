@@ -108,6 +108,9 @@ With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses, already i
 
 ## Next: PETSCII text and BASIC programs readable in KDE programs (noted 2026-11-30)
 
+BASIC: done 2026-11-30, the right-click "m65: Edit as BASIC text" (`NOTES.md`). PETSCII text
+(SEQ files) still to do.
+
 Ways to open PETSCII text files and BASIC programs (on the card and inside disk images) as
 readable text, e.g. in Kate, like `m65.cat -p`/`-P` and `m65.cat -b` do. m65fs has the pieces:
 `cbm.Petscii` (both character sets), `cbm.BasicLister` (BASIC 2, 7, 65, 4, 3.5; petcat's

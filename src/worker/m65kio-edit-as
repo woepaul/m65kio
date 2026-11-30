@@ -1,0 +1,12 @@
+#!/bin/sh
+# "m65: Edit as BASIC text" / "m65: Edit as PETSCII text" (m65kio-edit-*.desktop): opens a file's
+# text view, FILE + SUFFIX next to it, in the text editor; saving converts the text back.
+#   m65kio-edit-as .__BASIC__ m65:/GAMES/HELLO.PRG  -> m65:/GAMES/HELLO.PRG.__BASIC__
+#   m65kio-edit-as .__TEXT__ d64:/home/you/x.d64/notes -> d64:/home/you/x.d64/notes.__TEXT__
+# M65KIO_OPEN: the program to open the URL with instead of "kioclient exec" (for tests).
+suffix=$1
+url=${2%/}
+if [ -n "$M65KIO_OPEN" ]; then
+  exec $M65KIO_OPEN "$url$suffix"
+fi
+exec kioclient exec "$url$suffix"

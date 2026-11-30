@@ -26,6 +26,7 @@ enum Code {
   READ_ONLY = 13,
   UNSUPPORTED = 14,
   NOT_IN_IMAGE = 15,
+  MESSAGE = 16,  // shown as it is (ERR_WORKER_DEFINED, the default below)
 };
 
 // Receives the callbacks of one operation (the worker). Times in seconds since the epoch.
@@ -33,8 +34,10 @@ class Receiver {
 public:
   virtual ~Receiver() = default;
   // type: the CBM file type inside disk images ("PRG", "SEQ<", "PRG*"), else empty
-  virtual void onListEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type) = 0;
-  virtual void onStatEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type) = 0;
+  virtual void onListEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type,
+                           const QString &mime) = 0;
+  virtual void onStatEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type,
+                           const QString &mime) = 0;
   virtual void onTotalSize(qint64 size) = 0;
   virtual void onData(const QByteArray &data) = 0;
   // The next block of a put: empty at the end; *ok false if the job was cancelled or failed.

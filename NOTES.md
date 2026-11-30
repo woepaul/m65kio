@@ -284,3 +284,33 @@ shared-mime-info names the types "Commodore 1581 floppy disk image" (and calls D
 `update-mime-database`) redefines the comments as "C1541 floppy image" … "C8250 floppy image".
 A type's XML in the user's mime directory replaces the system's for Qt (comment and its
 translations), so the system's translated names no longer show; globs and icons are merged.
+
+## `__HEADER__` (2026-11-30)
+
+m65fs's `CbmFileSystem` shows `/__HEADER__` (disk name, ID, DOS type, one per line) when opened
+with env `"listHeader": true`, which `CardLocator` and `LocalImages` pass. `Ops.target` leaves the
+name alone (no CBM name derived). Deleting it does nothing in m65fs (a disk always has a header),
+so a Dolphin delete just leaves it there.
+
+## BASIC programs as text (2026-11-30)
+
+`PROGRAM.__BASIC__` next to a program (unlisted; `Ops`, `BasicView`) is its listing (m65fs's
+`BasicLister`, upper case set, as `m65.cat -b`); a put tokenizes it back (`BasicTokenizer`, the
+program's dialect and load address), anywhere: card, images on the card, local images. Done in
+m65kio, not as an NIO pseudo-file in m65fs, so it works on the FAT card too.
+- **Only on BASIC programs:** listings pass a MIME type to the worker (new `mime` argument of
+  `listEntry`/`statEntry`, `UDS_MIME_TYPE`): `application/x-cbm-basic` for PRGs in images whose
+  load address is a usual BASIC start and whose lines list. Costs nothing extra there: the
+  listing reads every sector for the sizes anyway. On the card it would cost a read per file, so
+  `*.prg` gets `application/x-cbm-prg` by name (`m65kio-mime.xml`), and the menu entry
+  `m65kio-edit-basic.desktop` takes both types.
+- The entries run `m65kio-edit-as SUFFIX URL`, which opens `URL` + `SUFFIX` with `kioclient exec`
+  (the default program for text/plain).
+- **PETSCII text** the same way (`View.Text`, m65fs's `PetsciiText`, lossless: CR as line end,
+  control codes as `{clr}`/`{$xx}`, a byte whose glyph another byte also has as `{$xx}`):
+  `FILE.__TEXT__` (lower/upper case set) and `FILE.__TEXT_UPPER__` (upper case/graphics set),
+  "m65: Edit as PETSCII text" and "… (upper case set)" (`m65kio-edit-text.desktop`), on SEQ files
+  in images (`application/x-cbm-seq`, by type) and `*.seq` on the card (by name only, decided
+  2026-11-30: a file is easily renamed).
+- Errors meant for the user (syntax errors on save, "not a BASIC program") use the new error
+  code `MESSAGE` (16), shown as they are (`ERR_WORKER_DEFINED`).

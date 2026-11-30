@@ -23,4 +23,22 @@
     <comment>C8250 floppy image</comment>
     <glob pattern="*.d82"/>
   </mime-type>
+  <!-- BASIC programs: the m65kio worker gives programs in disk images this type when they are
+       BASIC (by content); *.prg files elsewhere get "CBM program" by name. Both get the
+       right-click entry "m65: Edit as BASIC text". -->
+  <mime-type type="application/x-cbm-basic">
+    <comment>CBM BASIC program</comment>
+    <sub-class-of type="application/x-cbm-prg"/>
+  </mime-type>
+  <mime-type type="application/x-cbm-prg">
+    <comment>CBM program</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <glob pattern="*.prg"/>
+  </mime-type>
+  <!-- SEQ files (PETSCII text, mostly): marked by the worker in disk images, *.seq by name -->
+  <mime-type type="application/x-cbm-seq">
+    <comment>CBM sequential file</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <glob pattern="*.seq"/>
+  </mime-type>
 </mime-info>

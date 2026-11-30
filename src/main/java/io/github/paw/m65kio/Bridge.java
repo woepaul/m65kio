@@ -46,6 +46,8 @@ public final class Bridge {
   public static final int UNSUPPORTED = 14;
   /** A disk image protocol's path that leads into no image: the worker redirects to file:. */
   public static final int NOT_IN_IMAGE = 15;
+  /** A message for the user as it is (e.g. a BASIC listing that doesn't tokenize). */
+  public static final int MESSAGE = 16;
 
   private Bridge() {}
 
@@ -142,6 +144,7 @@ public final class Bridge {
   static int code(Throwable e) {
     return switch (e) {
       case LocalImages.NotInImageException _ -> NOT_IN_IMAGE;
+      case MessageException _ -> MESSAGE;
       case NoSuchFileException _ -> DOES_NOT_EXIST;
       case Ops.AlreadyExistsException x -> x.directory() ? DIR_ALREADY_EXISTS : FILE_ALREADY_EXISTS;
       case FileAlreadyExistsException _ -> FILE_ALREADY_EXISTS;

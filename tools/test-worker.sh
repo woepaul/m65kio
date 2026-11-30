@@ -63,11 +63,15 @@ check "remove folder with files" "" "$(kioclient ls m65:/ | grep NEWDIR)"
 : > "$TMP/empty"
 $K copy "$TMP/empty" m65:/GAMES/DISK.D81
 check "new empty .d81 is formatted" "819200" "$(kioclient stat m65:/GAMES/DISK.D81 | awk '$1 == "SIZE" { print $2 }')"
-check "ls empty image" "" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$')"
+check "ls empty image" "__HEADER__" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$')"
+check "header of a new image" "new disk|00|3d" "$(kioclient cat m65:/GAMES/DISK.D81:/__HEADER__ | paste -sd'|')"
+printf 'my games\nmg\n3d\n' > "$TMP/header"
+$K --overwrite copy "$TMP/header" m65:/GAMES/DISK.D81:/__HEADER__
+check "header written (image on the card)" "my games|mg|3d" "$(kioclient cat m65:/GAMES/DISK.D81:/__HEADER__ | paste -sd'|')"
 printf '10 PRINT "HELLO"' > "$TMP/hello.prg"
 $K copy "$TMP/hello.prg" m65:/GAMES/DISK.D81:/
 $K copy "$TMP/big.prg" m65:/GAMES/disk.d81:/
-check "copy into image: CBM names" "big hello" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$' | sort | xargs)"
+check "copy into image: CBM names" "big hello" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$\|^__HEADER__$' | sort | xargs)"
 kioclient cat m65:/GAMES/DISK.D81:/big > "$TMP/big.back"
 check "cat from image = original" "same" "$(cmp -s "$TMP/big.prg" "$TMP/big.back" && echo same || echo different)"
 $K mkdir m65:/GAMES/DISK.D81:/tools
@@ -80,7 +84,7 @@ check "move out of image (copy + delete)" "BIG.PRG|" "$(kioclient ls m65:/GAMES 
 $K copy m65:/GAMES/BIG.PRG m65:/GAMES/BIG2.PRG
 check "copy card -> card" "300000" "$(kioclient stat m65:/GAMES/BIG2.PRG | awk '$1 == "SIZE" { print $2 }')"
 $K remove m65:/GAMES/DISK.D81:/tools
-check "remove folder in image" "" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$')"
+check "remove folder in image" "" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$\|^__HEADER__$')"
 # disk images on this computer (d81: protocol, as Dolphin opens a clicked image)
 LOCAL="$TMP/local"
 mkdir -p "$LOCAL"
@@ -88,14 +92,44 @@ kioclient cat m65:/GAMES/DISK.D81 > "$LOCAL/disk.d81"
 $K copy "$TMP/hello.prg" "d81:$LOCAL/disk.d81/"
 $K mkdir "d81:$LOCAL/disk.d81/sub"
 $K copy "$TMP/hello.prg" "d81:$LOCAL/disk.d81/sub/"
-check "d81: local image" "hello sub" "$(kioclient ls "d81:$LOCAL/disk.d81" | grep -v '^\.$' | sort | xargs)"
+check "d81: local image" "__HEADER__ hello sub" "$(kioclient ls "d81:$LOCAL/disk.d81" | grep -v '^\.$' | sort | xargs)"
+$K --overwrite copy "$TMP/header" "d81:$LOCAL/disk.d81/__HEADER__"
+check "d81: header written (local image)" "my games|mg|3d" "$(kioclient cat "d81:$LOCAL/disk.d81/__HEADER__" | paste -sd'|')"
 check "d81: CBM file type shown" "PRG" "$(kioclient stat "d81:$LOCAL/disk.d81/hello" | awk '$1 == "DISPLAY_TYPE" { print $2 }')"
 check "d81: subfolder" "hello" "$(kioclient ls "d81:$LOCAL/disk.d81/sub" | grep -v '^\.$')"
 kioclient cat "d81:$LOCAL/disk.d81/sub/hello" > "$TMP/hello.local"
 check "d81: cat" "same" "$(cmp -s "$TMP/hello.prg" "$TMP/hello.local" && echo same || echo different)"
 check "d81: outside an image redirects to the folder" "disk.d81" "$(kioclient ls "d81:$LOCAL" | grep -x disk.d81)"
 : > "$LOCAL/new.d64"
-check "d81: empty local file becomes an image" ".|174848" "$(kioclient ls "d64:$LOCAL/new.d64")|$(stat -c %s "$LOCAL/new.d64")"
+check "d81: empty local file becomes an image" "__HEADER__|174848" "$(kioclient ls "d64:$LOCAL/new.d64" | grep -v "^\.$")|$(stat -c %s "$LOCAL/new.d64")"
+
+# BASIC programs as text (PROGRAM.__BASIC__): on the card, in an image on the card, in a local image
+printf '\x01\x08\x0c\x08\x0a\x00\x99\x20\x22\x48\x49\x22\x00\x00\x00' > "$TMP/basic.prg"  # 10 PRINT "HI"
+printf '10 PRINT "BYE"\n20 GOTO 10\n' > "$TMP/basic.txt"
+$K copy "$TMP/basic.prg" m65:/GAMES/BASIC.PRG
+check "basic: listing on the card" '10 PRINT "HI"' "$(kioclient cat m65:/GAMES/BASIC.PRG.__BASIC__)"
+$K --overwrite copy "$TMP/basic.txt" m65:/GAMES/BASIC.PRG.__BASIC__
+check "basic: edited on the card" '10 PRINT "BYE"|20 GOTO 10' "$(kioclient cat m65:/GAMES/BASIC.PRG.__BASIC__ | paste -sd'|')"
+check "basic: not listed" "" "$(kioclient ls m65:/GAMES | grep .__BASIC__)"
+$K copy "$TMP/basic.prg" m65:/GAMES/DISK.D81:/
+check "basic: marked in an image" "application/x-cbm-basic" "$(kioclient stat m65:/GAMES/DISK.D81:/basic | awk '$1 == "MIME_TYPE" { print $2 }')"
+check "basic: listing in an image on the card" '10 PRINT "HI"' "$(kioclient cat m65:/GAMES/DISK.D81:/basic.__BASIC__)"
+$K copy "$TMP/basic.prg" "d81:$LOCAL/disk.d81/"
+$K --overwrite copy "$TMP/basic.txt" "d81:$LOCAL/disk.d81/basic.__BASIC__"
+check "basic: edited in a local image" '10 PRINT "BYE"|20 GOTO 10' "$(kioclient cat "d81:$LOCAL/disk.d81/basic.__BASIC__" | paste -sd'|')"
+check "basic: machine code refused" "not a BASIC program" "$(kioclient cat "d81:$LOCAL/disk.d81/sub/hello.__BASIC__" 2>&1 | grep -o 'not a BASIC program')"
+EDIT=$( (ls "$PREFIX"/lib*/libexec/m65kio-edit-as 2>/dev/null || true) | head -1)
+check "edit: URL opened" "d64:/home/u/x.d64/hello.__BASIC__" "$(M65KIO_OPEN=echo "$EDIT" .__BASIC__ d64:/home/u/x.d64/hello)"
+# PETSCII text: {clr}Hello, CR
+printf '\x93\xc8\x45\x4c\x4c\x4f\x0d' > "$TMP/notes.seq"
+$K copy "$TMP/notes.seq" m65:/GAMES/NOTES.SEQ
+check "text: on the card" "{clr}Hello" "$(kioclient cat m65:/GAMES/NOTES.SEQ.__TEXT__)"
+$K copy "$TMP/notes.seq" m65:/GAMES/DISK.D81:/
+check "text: SEQ marked in an image" "application/x-cbm-seq" "$(kioclient stat m65:/GAMES/DISK.D81:/notes | awk '$1 == "MIME_TYPE" { print $2 }')"
+printf 'Bye\n' > "$TMP/notes.txt"
+$K --overwrite copy "$TMP/notes.txt" m65:/GAMES/DISK.D81:/notes.__TEXT__
+check "text: edited in an image on the card" "c259450d" "$(kioclient cat m65:/GAMES/DISK.D81:/notes | od -An -tx1 | tr -d ' \n')"
+check "text: upper case set" "ye" "$(kioclient cat m65:/GAMES/DISK.D81:/notes.__TEXT_UPPER__ | grep -o 'YE' | tr 'A-Z' 'a-z')"
 
 # the menu entry's helper: which URL Dolphin is started with
 OPEN=$( (ls "$PREFIX"/lib*/libexec/m65kio-open-image 2>/dev/null || true) | head -1)

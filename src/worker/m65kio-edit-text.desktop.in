@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Service
+# SEQ files in disk images (the worker marks them application/x-cbm-seq) and *.seq files on the
+# card (by name)
+MimeType=application/x-cbm-seq;
+X-KDE-Protocols=m65,d64,d71,d81,d80,d82
+X-KDE-Priority=TopLevel
+Actions=editAsText;editAsTextUpper
+
+[Desktop Action editAsText]
+Name=m65: Edit as PETSCII text
+Icon=document-edit
+Exec=@M65KIO_EDIT_AS@ .__TEXT__ %u
+
+[Desktop Action editAsTextUpper]
+Name=m65: Edit as PETSCII text (upper case set)
+Icon=document-edit
+Exec=@M65KIO_EDIT_AS@ .__TEXT_UPPER__ %u

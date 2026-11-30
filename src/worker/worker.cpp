@@ -162,9 +162,14 @@ private:
     }
   }
 
-  static KIO::UDSEntry entry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type) {
+  static KIO::UDSEntry entry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type,
+                             const QString &mime) {
     KIO::UDSEntry e;
-    e.reserveStrings(2);
+    e.reserveStrings(3);
+    if (!mime.isEmpty()) {
+      // e.g. application/x-cbm-basic: BASIC programs in disk images get "m65: Edit as BASIC text"
+      e.fastInsert(KIO::UDSEntry::UDS_MIME_TYPE, mime);
+    }
     if (!type.isEmpty()) {
       // shown in Dolphin's "Type" column instead of the MIME type's description (CBM names have
       // no extension to derive one from)
@@ -180,12 +185,14 @@ private:
   }
 
   // m65kio::Receiver
-  void onListEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type) override {
-    listEntry(entry(name, size, mtime, isDir, type));
+  void onListEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type,
+                   const QString &mime) override {
+    listEntry(entry(name, size, mtime, isDir, type, mime));
   }
 
-  void onStatEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type) override {
-    m_stat = entry(name, size, mtime, isDir, type);
+  void onStatEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type,
+                   const QString &mime) override {
+    m_stat = entry(name, size, mtime, isDir, type, mime);
   }
 
   void onTotalSize(qint64 size) override { totalSize(size); }

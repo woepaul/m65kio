@@ -68,7 +68,7 @@ final class LocalImages implements Locator {
       release();
       formatIfEmpty(file);
       try {
-        image = provider.newFileSystem(file, Map.of("readOnly", !write));
+        image = provider.newFileSystem(file, Map.of("readOnly", !write, "listHeader", true));
       } catch (UnsupportedOperationException e) {
         throw new IOException(file + ": not a " + provider.getScheme() + " disk image (" + e.getMessage() + ")", e);
       }

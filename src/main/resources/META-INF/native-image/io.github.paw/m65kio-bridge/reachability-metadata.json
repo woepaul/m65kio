@@ -22,8 +22,8 @@
       "type": "io.github.paw.m65kio.Callbacks",
       "jniAccessible": true,
       "methods": [
-        { "name": "listEntry", "parameterTypes": ["long", "java.lang.String", "long", "long", "boolean", "java.lang.String"] },
-        { "name": "statEntry", "parameterTypes": ["long", "java.lang.String", "long", "long", "boolean", "java.lang.String"] },
+        { "name": "listEntry", "parameterTypes": ["long", "java.lang.String", "long", "long", "boolean", "java.lang.String", "java.lang.String"] },
+        { "name": "statEntry", "parameterTypes": ["long", "java.lang.String", "long", "long", "boolean", "java.lang.String", "java.lang.String"] },
         { "name": "totalSize", "parameterTypes": ["long", "long"] },
         { "name": "data", "parameterTypes": ["long", "byte[]", "int"] },
         { "name": "readData", "parameterTypes": ["long"] },

@@ -1,5 +1,6 @@
 package io.github.paw.m65kio;
 
+import io.github.paw.m65fs.cbm.FileType;
 import io.github.paw.m65fs.cbm.nio.CbmFileAttributes;
 import io.github.paw.m65fs.cbm.nio.CbmFileSystem;
 import io.github.paw.m65fs.nio.Mega65FileSystem;
@@ -55,9 +56,28 @@ final class Ops {
   }
 
   void stat(String path, Sink sink) throws IOException {
+    var view = View.of(normalize(path));
+    if (view.isPresent()) {
+      var p = resolve(view.get().file(), false);
+      var a = attributes(p);
+      byte[] text = show(view.get().view(), p, a);
+      sink.statEntry(name(p) + view.get().view().suffix(), text.length, mtime(a), false, null, "text/plain");
+      return;
+    }
     var p = resolve(path, false);
     var a = attributes(p);
-    sink.statEntry(name(p), a.size(), mtime(a), a.isDirectory(), type(a));
+    sink.statEntry(name(p), a.size(), mtime(a), a.isDirectory(), type(a), mime(p, a));
+  }
+
+  /** File {@code p} as text ({@link View}). */
+  private static byte[] show(View view, Path p, BasicFileAttributes a) throws IOException {
+    if (a.isDirectory()) {
+      throw new IsDirectoryException(name(p));
+    }
+    if (a.size() > MAX_IMAGE_FILE) {
+      throw new MessageException(name(p) + " is too large to edit as text");
+    }
+    return view.show(Files.readAllBytes(p), name(p));
   }
 
   void listDir(String path, Sink sink) throws IOException {
@@ -69,16 +89,24 @@ final class Ops {
     // "." first: the directory itself, from which KIO clients (Dolphin) learn that it is
     // writable, also when it is empty or opened directly by URL
     var self = Files.readAttributes(dir, BasicFileAttributes.class);
-    sink.listEntry(".", 0, mtime(self), true, null);
+    sink.listEntry(".", 0, mtime(self), true, null, null);
     try (var s = Files.newDirectoryStream(dir)) {
       for (var p : s) {
         var a = attributes(p);
-        sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), a.isDirectory(), type(a));
+        sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), a.isDirectory(), type(a), mime(p, a));
       }
     }
   }
 
   void get(String path, Sink sink) throws IOException {
+    var view = View.of(normalize(path));
+    if (view.isPresent()) {
+      var p = resolve(view.get().file(), false);
+      byte[] text = show(view.get().view(), p, attributes(p));
+      sink.totalSize(text.length);
+      sink.data(text, text.length);
+      return;
+    }
     var p = resolve(path, false);
     var a = Files.readAttributes(p, BasicFileAttributes.class);
     if (a.isDirectory()) {
@@ -105,6 +133,15 @@ final class Ops {
    * @param mtime the file's modification time to set (seconds), or a negative number for now
    */
   void put(String path, boolean overwrite, long mtime, Sink sink) throws IOException {
+    var view = View.of(normalize(path));
+    if (view.isPresent()) {  // the edited text: converted back into the file
+      byte[] text = Channels.newInputStream(new SinkChannel(sink)).readAllBytes();
+      var p = resolve(view.get().file(), true);
+      byte[] original = Files.readAllBytes(p);
+      show(view.get().view(), p, attributes(p));  // (a file that can be shown this way)
+      Files.write(p, view.get().view().store(text, original, name(p)));
+      return;
+    }
     var p = target(resolve(path, true));
     replaceable(p, path, overwrite);
     if (p.getFileSystem() instanceof Mega65FileSystem card) {
@@ -204,9 +241,12 @@ final class Ops {
     return locator.fileSystemKey(normalize(a)).equals(locator.fileSystemKey(normalize(b)));
   }
 
-  /** In a disk image: the derived CBM name for a file of another system ({@code game.prg} -> {@code game}). */
+  /**
+   * In a disk image: the derived CBM name for a file of another system ({@code game.prg} ->
+   * {@code game}); {@code __HEADER__} (disk name, ID, DOS type) stays itself.
+   */
   private static Path target(Path p) {
-    if (inImage(p) && p.getFileName() != null) {
+    if (inImage(p) && p.getFileName() != null && !p.getFileName().toString().equals(CbmFileSystem.HEADER)) {
       return p.resolveSibling(((CbmFileSystem) p.getFileSystem()).deriveName(p.getFileName().toString()).name());
     }
     return p;
@@ -269,6 +309,26 @@ final class Ops {
   private static BasicFileAttributes attributes(Path p) throws IOException {
     return inImage(p) ? Files.readAttributes(p, CbmFileAttributes.class)
         : Files.readAttributes(p, BasicFileAttributes.class);
+  }
+
+  /**
+   * The MIME type of a BASIC program ({@link BasicView#MIME}) or SEQ file ({@link View.Text#MIME})
+   * in a disk image, for the right-click entries, else null (KIO goes by the name). The image is in memory once listed (its sizes need
+   * every sector), so looking at the programs costs nothing more. On the card it would cost a
+   * read per file: {@code *.prg} files there get the entry by their extension.
+   */
+  private static String mime(Path p, BasicFileAttributes a) throws IOException {
+    if (a instanceof CbmFileAttributes c && c.fileType() == FileType.SEQ && !c.isDirectory()) {
+      return View.Text.MIME;
+    }
+    if (a instanceof CbmFileAttributes c && c.fileType() == FileType.PRG && !c.isDirectory() && c.size() >= 0) {
+      try {
+        return BasicView.dialect(Files.readAllBytes(p)).isPresent() ? BasicView.MIME : null;
+      } catch (IOException e) {
+        return null;  // a broken file: no BASIC
+      }
+    }
+    return null;
   }
 
   /** A file's CBM type as {@code m65.ls -l} shows it ({@code PRG}, {@code SEQ<} locked, {@code PRG*} unclosed), else null. */

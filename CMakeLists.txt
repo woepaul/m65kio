@@ -51,6 +51,16 @@ foreach(FORMAT d64 d71 d81 d80 d82)  # one entry per format, so the label names 
     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 endforeach()
 
+# Right-click "m65: Edit as BASIC text" on BASIC programs and "m65: Edit as PETSCII text" on SEQ
+# files (Ops/View: FILE__BASIC__, FILE__TEXT__, FILE__TEXT_UPPER__).
+install(PROGRAMS src/worker/m65kio-edit-as DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
+set(M65KIO_EDIT_AS "${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_LIBEXECDIR}/m65kio-edit-as")
+foreach(MENU basic text)
+  configure_file(src/worker/m65kio-edit-${MENU}.desktop.in m65kio-edit-${MENU}.desktop @ONLY)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/m65kio-edit-${MENU}.desktop" DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+endforeach()
+
 # Shorter MIME type names for disk images ("C1581 floppy image", Dolphin's Type column).
 find_package(SharedMimeInfo REQUIRED)
 install(FILES src/worker/m65kio-mime.xml DESTINATION "${KDE_INSTALL_MIMEDIR}")

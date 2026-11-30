@@ -82,7 +82,11 @@ class OpsTest {
     }
   }
 
-  record Entry(String name, long size, long mtime, boolean isDir) {}
+  record Entry(String name, long size, long mtime, boolean isDir, String type) {
+    Entry(String name, long size, long mtime, boolean isDir) {
+      this(name, size, mtime, isDir, null);
+    }
+  }
 
   static final class Recorder implements Sink {
     final List<Entry> listed = new ArrayList<>();
@@ -107,13 +111,13 @@ class OpsTest {
     }
 
     @Override
-    public void listEntry(String name, long size, long mtime, boolean isDir) {
-      listed.add(new Entry(name, size, mtime, isDir));
+    public void listEntry(String name, long size, long mtime, boolean isDir, String type) {
+      listed.add(new Entry(name, size, mtime, isDir, type));
     }
 
     @Override
-    public void statEntry(String name, long size, long mtime, boolean isDir) {
-      stated.add(new Entry(name, size, mtime, isDir));
+    public void statEntry(String name, long size, long mtime, boolean isDir, String type) {
+      stated.add(new Entry(name, size, mtime, isDir, type));
     }
 
     @Override
@@ -288,6 +292,8 @@ class OpsTest {
     var r2 = new Recorder();
     ops().listDir("/GAMES/disk.d81:", r2);  // (no slash after the colon: the same)
     assertEquals(List.of(".", "hello", "notes"), r2.listed.stream().map(Entry::name).sorted().toList());
+    assertEquals(List.of("hello PRG", "notes SEQ"), r2.listed.stream().filter(e -> e.type() != null)
+        .map(e -> e.name() + " " + e.type()).sorted().toList());
     var g = new Recorder();
     ops().get("/GAMES/disk.d81:/hello", g);
     assertEquals("10 PRINT", g.data.toString());

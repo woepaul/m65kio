@@ -162,9 +162,14 @@ private:
     }
   }
 
-  static KIO::UDSEntry entry(const QString &name, qint64 size, qint64 mtime, bool isDir) {
+  static KIO::UDSEntry entry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type) {
     KIO::UDSEntry e;
-    e.reserveStrings(1);
+    e.reserveStrings(2);
+    if (!type.isEmpty()) {
+      // shown in Dolphin's "Type" column instead of the MIME type's description (CBM names have
+      // no extension to derive one from)
+      e.fastInsert(KIO::UDSEntry::UDS_DISPLAY_TYPE, type);
+    }
     e.reserveNumbers(4);
     e.fastInsert(KIO::UDSEntry::UDS_NAME, name);
     e.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, isDir ? S_IFDIR : S_IFREG);
@@ -175,12 +180,12 @@ private:
   }
 
   // m65kio::Receiver
-  void onListEntry(const QString &name, qint64 size, qint64 mtime, bool isDir) override {
-    listEntry(entry(name, size, mtime, isDir));
+  void onListEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type) override {
+    listEntry(entry(name, size, mtime, isDir, type));
   }
 
-  void onStatEntry(const QString &name, qint64 size, qint64 mtime, bool isDir) override {
-    m_stat = entry(name, size, mtime, isDir);
+  void onStatEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type) override {
+    m_stat = entry(name, size, mtime, isDir, type);
   }
 
   void onTotalSize(qint64 size) override { totalSize(size); }

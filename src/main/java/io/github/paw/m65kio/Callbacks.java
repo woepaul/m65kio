@@ -11,9 +11,9 @@ final class Callbacks {
 
   private Callbacks() {}
 
-  static native void listEntry(long ctx, String name, long size, long mtime, boolean isDir);
+  static native void listEntry(long ctx, String name, long size, long mtime, boolean isDir, String type);
 
-  static native void statEntry(long ctx, String name, long size, long mtime, boolean isDir);
+  static native void statEntry(long ctx, String name, long size, long mtime, boolean isDir, String type);
 
   static native void totalSize(long ctx, long size);
 
@@ -28,13 +28,13 @@ final class Callbacks {
   /** A {@link Sink} that hands everything to the worker. */
   record NativeSink(long ctx) implements Sink {
     @Override
-    public void listEntry(String name, long size, long mtime, boolean isDir) {
-      Callbacks.listEntry(ctx, name, size, mtime, isDir);
+    public void listEntry(String name, long size, long mtime, boolean isDir, String type) {
+      Callbacks.listEntry(ctx, name, size, mtime, isDir, type);
     }
 
     @Override
-    public void statEntry(String name, long size, long mtime, boolean isDir) {
-      Callbacks.statEntry(ctx, name, size, mtime, isDir);
+    public void statEntry(String name, long size, long mtime, boolean isDir, String type) {
+      Callbacks.statEntry(ctx, name, size, mtime, isDir, type);
     }
 
     @Override

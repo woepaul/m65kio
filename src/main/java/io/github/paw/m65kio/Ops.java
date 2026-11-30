@@ -1,5 +1,6 @@
 package io.github.paw.m65kio;
 
+import io.github.paw.m65fs.cbm.nio.CbmFileAttributes;
 import io.github.paw.m65fs.cbm.nio.CbmFileSystem;
 import io.github.paw.m65fs.nio.Mega65FileSystem;
 import java.io.IOException;
@@ -55,8 +56,8 @@ final class Ops {
 
   void stat(String path, Sink sink) throws IOException {
     var p = resolve(path, false);
-    var a = Files.readAttributes(p, BasicFileAttributes.class);
-    sink.statEntry(name(p), a.size(), mtime(a), a.isDirectory());
+    var a = attributes(p);
+    sink.statEntry(name(p), a.size(), mtime(a), a.isDirectory(), type(a));
   }
 
   void listDir(String path, Sink sink) throws IOException {
@@ -68,11 +69,11 @@ final class Ops {
     // "." first: the directory itself, from which KIO clients (Dolphin) learn that it is
     // writable, also when it is empty or opened directly by URL
     var self = Files.readAttributes(dir, BasicFileAttributes.class);
-    sink.listEntry(".", 0, mtime(self), true);
+    sink.listEntry(".", 0, mtime(self), true, null);
     try (var s = Files.newDirectoryStream(dir)) {
       for (var p : s) {
-        var a = Files.readAttributes(p, BasicFileAttributes.class);
-        sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), a.isDirectory());
+        var a = attributes(p);
+        sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), a.isDirectory(), type(a));
       }
     }
   }
@@ -262,6 +263,20 @@ final class Ops {
     if (!inImage(p)) { // disk images hold no times
       Files.setLastModifiedTime(p, FileTime.from(mtime, TimeUnit.SECONDS));
     }
+  }
+
+  /** The attributes; inside a disk image with the CBM ones (file type, locked, closed). */
+  private static BasicFileAttributes attributes(Path p) throws IOException {
+    return inImage(p) ? Files.readAttributes(p, CbmFileAttributes.class)
+        : Files.readAttributes(p, BasicFileAttributes.class);
+  }
+
+  /** A file's CBM type as {@code m65.ls -l} shows it ({@code PRG}, {@code SEQ<} locked, {@code PRG*} unclosed), else null. */
+  private static String type(BasicFileAttributes a) {
+    if (a instanceof CbmFileAttributes c && !c.isDirectory() && c.fileType() != null) {
+      return c.fileType() + (c.isLocked() ? "<" : "") + (c.isClosed() ? "" : "*");
+    }
+    return null;
   }
 
   private static String normalize(String path) {

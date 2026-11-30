@@ -23,13 +23,13 @@ QString toQString(JNIEnv *env, jstring s) {
 
 // The native methods of io.github.paw.m65kio.Callbacks.
 void JNICALL native_listEntry(JNIEnv *env, jclass, jlong ctx, jstring name, jlong size, jlong mtime,
-                       jboolean isDir) {
-  receiver(ctx)->onListEntry(toQString(env, name), size, mtime, isDir);
+                              jboolean isDir, jstring type) {
+  receiver(ctx)->onListEntry(toQString(env, name), size, mtime, isDir, toQString(env, type));
 }
 
 void JNICALL native_statEntry(JNIEnv *env, jclass, jlong ctx, jstring name, jlong size, jlong mtime,
-                       jboolean isDir) {
-  receiver(ctx)->onStatEntry(toQString(env, name), size, mtime, isDir);
+                              jboolean isDir, jstring type) {
+  receiver(ctx)->onStatEntry(toQString(env, name), size, mtime, isDir, toQString(env, type));
 }
 
 void JNICALL native_totalSize(JNIEnv *, jclass, jlong ctx, jlong size) { receiver(ctx)->onTotalSize(size); }
@@ -137,8 +137,8 @@ bool Jvm::start(QString *error, const QByteArray &protocol) {
     return fail("methods not found");
 
   const JNINativeMethod natives[] = {
-    {const_cast<char *>("listEntry"), const_cast<char *>("(JLjava/lang/String;JJZ)V"), reinterpret_cast<void *>(native_listEntry)},
-    {const_cast<char *>("statEntry"), const_cast<char *>("(JLjava/lang/String;JJZ)V"), reinterpret_cast<void *>(native_statEntry)},
+    {const_cast<char *>("listEntry"), const_cast<char *>("(JLjava/lang/String;JJZLjava/lang/String;)V"), reinterpret_cast<void *>(native_listEntry)},
+    {const_cast<char *>("statEntry"), const_cast<char *>("(JLjava/lang/String;JJZLjava/lang/String;)V"), reinterpret_cast<void *>(native_statEntry)},
     {const_cast<char *>("totalSize"), const_cast<char *>("(JJ)V"), reinterpret_cast<void *>(native_totalSize)},
     {const_cast<char *>("data"), const_cast<char *>("(J[BI)V"), reinterpret_cast<void *>(native_data)},
     {const_cast<char *>("readData"), const_cast<char *>("(J)[B"), reinterpret_cast<void *>(native_readData)},

@@ -25,13 +25,12 @@ find_path(JNI_MD_INCLUDE_DIR jni_md.h HINTS ${JNI_INCLUDE_DIR}/linux REQUIRED)
 
 set(M65KIO_NATIVE_LIB "${CMAKE_SOURCE_DIR}/target/native/libm65fs.so"
   CACHE FILEPATH "libm65fs.so to install next to the worker (tools/build-native.sh)")
-set(M65KIO_LIB_DIR "${KDE_INSTALL_LIBDIR}/m65kio")
+# next to the plugin, where it looks for it (jvm.cpp): kf6/kio/m65kio/libm65fs.so
+set(M65KIO_LIB_DIR "${KDE_INSTALL_PLUGINDIR}/kf6/kio/m65kio")
 
 kcoreaddons_add_plugin(kio_m65 SOURCES src/worker/worker.cpp src/worker/jvm.cpp
   INSTALL_NAMESPACE "kf6/kio")
 target_include_directories(kio_m65 PRIVATE ${JNI_INCLUDE_DIR} ${JNI_MD_INCLUDE_DIR})
-target_compile_definitions(kio_m65 PRIVATE
-  M65KIO_LIB_PATH="${CMAKE_INSTALL_PREFIX}/${M65KIO_LIB_DIR}/libm65fs.so")
 target_link_libraries(kio_m65 PRIVATE KF6::KIOCore Qt6::Core ${CMAKE_DL_LIBS})
 
 if(EXISTS "${M65KIO_NATIVE_LIB}")

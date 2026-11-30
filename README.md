@@ -65,7 +65,26 @@ from source (below).
   every reset), as for the m65 tools. See the
   [m65fs README](https://github.com/woepaul/m65fs#what-you-need).
 
-## Build and install
+## Install a release
+
+Download `m65kio-VERSION-linux-amd64.tar.gz` (or `-linux-aarch64`) from the
+[releases](https://github.com/woepaul/m65kio/releases), then:
+
+```sh
+tar xzf m65kio-*-linux-amd64.tar.gz
+cd m65kio-*-linux-amd64
+./install.sh                # or ./install.sh --templates: also "Create New" disk images
+```
+
+It installs into `~/.local` (no root needed) and sets `QT_PLUGIN_PATH` for your session in
+`~/.config/environment.d/m65kio.conf`: log out and in again, and every KDE program knows `m65:`
+and `d64:` … `d82:`. Running `./install.sh` from a newer archive replaces the installed version;
+`~/.local/share/m65kio/uninstall.sh` removes everything it installed (templates in `~/Templates`
+stay). Java is not needed: the library is a self-contained native image. The worker is built on
+Fedora (current KF6 and Qt 6); a distribution with older KDE Frameworks may need a build from
+source (below).
+
+## Build and install from source
 
 Build requirements: CMake, a C++ compiler, extra-cmake-modules and the KF6 KIO development
 files (Fedora: `cmake gcc-c++ extra-cmake-modules kf6-kio-devel qt6-qtbase-devel`), plus
@@ -84,8 +103,8 @@ cmake --build build && cmake --install build
 tools/test-worker.sh        # end-to-end test with kioclient on a small card image
 ```
 
-This installs the worker plugin into `~/.local/lib64/plugins/kf6/kio`, the library into
-`~/.local/lib64/m65kio` and the menu entries into `~/.local/share/kio/servicemenus` (with their helper in
+This installs the worker plugin into `~/.local/lib64/plugins/kf6/kio`, the library next to it
+(`m65kio/libm65fs.so`, where the plugin looks for it) and the menu entries into `~/.local/share/kio/servicemenus` (with their helper in
 `~/.local/lib64/libexec`) and the shorter disk image type names into `~/.local/share/mime`. "Create New" templates for disk images, if you want them:
 `tools/install-templates.sh`. KDE programs find the plugin if that directory is on
 `QT_PLUGIN_PATH`:

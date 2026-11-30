@@ -4,12 +4,15 @@
 # branch. Started by hand with an m65fs ref (gh workflow run build.yml -f m65fs-ref=BRANCH),
 # it builds m65fs from that ref.
 # Then the C++ worker (KF6; in a Fedora container, Ubuntu has no KF6 development packages) with
-# that libm65fs.so, tested end to end with kioclient (tools/test-worker.sh).
+# that libm65fs.so, tested end to end with kioclient (tools/test-worker.sh), and the release
+# archive (tools/package.sh: m65kio-VERSION-PLATFORM.tar.gz with install.sh / uninstall.sh),
+# installed and tested the same way. A tag vX.Y.Z publishes the archives as a GitHub release.
 name: Build
 
 on:
   push:
     branches: ["**"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -110,3 +113,49 @@ jobs:
 
       - name: End-to-end test (kioclient on an image)
         run: tools/test-worker.sh "$PWD/inst"
+
+      - name: Release archive
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) version=${GITHUB_REF_NAME#v} ;;
+            *) version=ci-${GITHUB_SHA::7} ;;
+          esac
+          tools/package.sh "$version" "${{ matrix.platform }}"
+
+      # as a normal user (install.sh refuses root), into a fresh home
+      - name: Install the archive and test it
+        run: |
+          dnf install -y --setopt=install_weak_deps=False util-linux
+          useradd -m tester
+          tar -C /home/tester -xzf target/dist/m65kio-*.tar.gz
+          chown -R tester: /home/tester
+          chmod -R a+rX "$PWD"
+          su tester -c 'cd /home/tester/m65kio-*/ && ./install.sh --templates'
+          su tester -c "QT_QPA_PLATFORM=offscreen $PWD/tools/test-worker.sh /home/tester/.local"
+          su tester -c 'sh ~/.local/share/m65kio/uninstall.sh'
+          test ! -e /home/tester/.local/lib64/plugins/kf6/kio/kio_m65.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m65kio-${{ matrix.platform }}
+          path: target/dist/*.tar.gz
+
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: worker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: m65kio-*
+          merge-multiple: true
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum m65kio-*.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" m65kio-*.tar.gz SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --title "m65kio ${GITHUB_REF_NAME#v}" --notes "Unpack, then ./install.sh (see README.md inside)."

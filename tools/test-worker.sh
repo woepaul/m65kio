@@ -118,7 +118,7 @@ $K copy "$TMP/basic.prg" "d81:$LOCAL/disk.d81/"
 $K --overwrite copy "$TMP/basic.txt" "d81:$LOCAL/disk.d81/basic.__BASIC__"
 check "basic: edited in a local image" '10 PRINT "BYE"|20 GOTO 10' "$(kioclient cat "d81:$LOCAL/disk.d81/basic.__BASIC__" | paste -sd'|')"
 check "basic: machine code refused" "not a BASIC program" "$(kioclient cat "d81:$LOCAL/disk.d81/sub/hello.__BASIC__" 2>&1 | grep -o 'not a BASIC program')"
-EDIT=$( (ls "$PREFIX"/lib*/libexec/m65kio-edit-as 2>/dev/null || true) | head -1)
+EDIT=$((find "$PREFIX"/lib*/libexec "$PREFIX"/libexec -name m65kio-edit-as -type f 2>/dev/null || true) | head -1)
 check "edit: URL opened" "d64:/home/u/x.d64/hello.__BASIC__" "$(M65KIO_OPEN=echo "$EDIT" .__BASIC__ d64:/home/u/x.d64/hello)"
 # PETSCII text: {clr}Hello, CR
 printf '\x93\xc8\x45\x4c\x4c\x4f\x0d' > "$TMP/notes.seq"
@@ -132,7 +132,7 @@ check "text: edited in an image on the card" "c259450d" "$(kioclient cat m65:/GA
 check "text: upper case set" "ye" "$(kioclient cat m65:/GAMES/DISK.D81:/notes.__TEXT_UPPER__ | grep -o 'YE' | tr 'A-Z' 'a-z')"
 
 # the menu entry's helper: which URL Dolphin is started with
-OPEN=$( (ls "$PREFIX"/lib*/libexec/m65kio-open-image 2>/dev/null || true) | head -1)
+OPEN=$((find "$PREFIX"/lib*/libexec "$PREFIX"/libexec -name m65kio-open-image -type f 2>/dev/null || true) | head -1)
 open() { M65KIO_DOLPHIN=echo "$OPEN" "$1"; }
 check "open: image on the card" "m65:/GAMES/x.d81:/" "$(open m65:/GAMES/x.d81)"
 check "open: local path" "d81:/home/u/My Disk.d81" "$(open "/home/u/My Disk.d81")"

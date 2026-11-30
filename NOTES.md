@@ -314,3 +314,23 @@ m65kio, not as an NIO pseudo-file in m65fs, so it works on the FAT card too.
   2026-11-30: a file is easily renamed).
 - Errors meant for the user (syntax errors on save, "not a BASIC program") use the new error
   code `MESSAGE` (16), shown as they are (`ERR_WORKER_DEFINED`).
+
+## Release archive (2026-11-30)
+
+`tools/package.sh VERSION PLATFORM` makes `target/dist/m65kio-VERSION-PLATFORM.tar.gz`: the
+plugin, `lib/m65kio/libm65fs.so`, the helpers, the `.desktop.in` templates, the MIME XML,
+`install-templates.sh`, and `dist/install.sh` / `dist/uninstall.sh`. CI builds it per platform
+(worker job, Fedora container), installs it as a normal user into a fresh home and runs
+`tools/test-worker.sh` against it; a tag `v*` publishes the archives with `SHA256SUMS` as a
+GitHub release.
+- **Relocatable:** the plugin loads `m65kio/libm65fs.so` from its own directory (`dladdr`), no
+  path compiled in (before: `M65KIO_LIB_PATH`, the CMake prefix). Qt doesn't scan
+  subdirectories of `kf6/kio`, so the library there isn't taken for a plugin.
+- **User install only** (the user's decision): `~/.local/lib64/plugins/kf6/kio`,
+  `~/.local/libexec/m65kio` (helpers; the service menus get the path by `sed`),
+  `~/.local/share` (menus, MIME), `~/.config/environment.d/m65kio.conf` (QT_PLUGIN_PATH plus
+  Qt's own plugin directory from `qtpaths6`; written only if missing, removed only if it carries
+  install.sh's marker). Every file is listed in `~/.local/share/m65kio/installed-files`, which
+  `uninstall.sh` (copied there too) works from; install.sh first uninstalls an installed version.
+- **Compatibility:** built in `fedora:latest`, so the plugin wants Qt/KF6 at least as new as
+  Fedora's; libm65fs.so needs only glibc (built on Ubuntu's runner, `-march=compatibility`).

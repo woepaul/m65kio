@@ -48,7 +48,7 @@ setup): **`NOTES.md`, read it before designing anything.**
   library and HotSpot); about 10 s, 18 MB.
 - The worker: `cmake -B build -DCMAKE_INSTALL_PREFIX=$HOME/.local && cmake --build build &&
   cmake --install build` (plugin in `~/.local/lib64/plugins/kf6/kio`, library in
-  `~/.local/lib64/m65kio`), then `tools/test-worker.sh` (kioclient on an image). By hand:
+  `~/.local/lib64/plugins/kf6/kio/m65kio`, next to the plugin, which finds it there), then `tools/test-worker.sh` (kioclient on an image). By hand:
   `QT_PLUGIN_PATH=~/.local/lib64/plugins M65_IMAGE=card.img kioclient ls m65:/`. Without
   `M65_IMAGE` the worker talks to the MEGA65 (ask first, see above). HotSpot instead of the
   native library (debugging): `M65KIO_LIB=$GRAALVM/lib/server/libjvm.so

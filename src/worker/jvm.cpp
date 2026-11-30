@@ -78,13 +78,24 @@ Jvm *Jvm::instance(QString *error, const QByteArray &protocol) {
   return jvm;
 }
 
+// The installed libm65fs.so: in m65kio/ next to this plugin (kf6/kio/m65kio/libm65fs.so), so an
+// installation can be moved (the release tarball's install.sh picks the directories).
+static QByteArray installedLibrary() {
+  Dl_info info;
+  if (dladdr(reinterpret_cast<void *>(&installedLibrary), &info) && info.dli_fname) {
+    QByteArray self(info.dli_fname);
+    return self.left(self.lastIndexOf('/') + 1) + "m65kio/libm65fs.so";
+  }
+  return "libm65fs.so";
+}
+
 // M65KIO_LIB: the library with JNI_CreateJavaVM (default: the installed libm65fs.so; HotSpot's
 // libjvm.so for debugging, then M65KIO_CLASSPATH names the bridge jar and the m65fs jar).
 bool Jvm::start(QString *error, const QByteArray &protocol) {
   QElapsedTimer timer;
   timer.start();
   QByteArray lib = qgetenv("M65KIO_LIB");
-  if (lib.isEmpty()) lib = M65KIO_LIB_PATH;
+  if (lib.isEmpty()) lib = installedLibrary();
   void *handle = dlopen(lib.constData(), RTLD_NOW | RTLD_LOCAL);
   if (!handle) {
     *error = QStringLiteral("Cannot load %1: %2").arg(QString::fromLocal8Bit(lib), QString::fromLocal8Bit(dlerror()));

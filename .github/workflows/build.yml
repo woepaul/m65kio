@@ -6,7 +6,8 @@
 # Then the C++ worker (KF6; in a Fedora container, Ubuntu has no KF6 development packages) with
 # that libm65fs.so, tested end to end with kioclient (tools/test-worker.sh), and the release
 # archive (tools/package.sh: m65kio-VERSION-PLATFORM.tar.gz with install.sh / uninstall.sh),
-# installed and tested the same way. A tag vX.Y.Z publishes the archives as a GitHub release.
+# installed and tested the same way. A tag vX.Y.Z publishes the archives as a GitHub release,
+# with CHANGELOG.md's section for X.Y.Z as its notes.
 name: Build
 
 on:
@@ -148,6 +149,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Release notes from CHANGELOG.md (fails without a section for the version)
+        run: tools/release-notes.sh "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+
       - uses: actions/download-artifact@v4
         with:
           pattern: m65kio-*
@@ -158,4 +164,4 @@ jobs:
         run: |
           sha256sum m65kio-*.tar.gz > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" m65kio-*.tar.gz SHA256SUMS --repo "$GITHUB_REPOSITORY" \
-            --title "m65kio ${GITHUB_REF_NAME#v}" --notes "Unpack, then ./install.sh (see README.md inside)."
+            --title "m65kio ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

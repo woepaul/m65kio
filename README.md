@@ -193,6 +193,10 @@ worker (like `m65.ls`), lookups within a burst under 1 ms, writing about 470 KB/
   `tools/build-native.sh` (a C program calling the native library and HotSpot through JNI),
   `tools/test-worker.sh` (the installed worker through `kioclient`). CI runs all three on
   Linux x86-64 and aarch64.
+- Releasing: in `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z (date)` (keep an empty
+  `## Unreleased` above it) and commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. CI
+  builds and tests the archives (`tools/package.sh`) and publishes them with that section as the
+  release notes (`tools/release-notes.sh`); without a section for the version it refuses.
 
 ## Licence
 

@@ -10,14 +10,24 @@ real MEGA65, browsed in Dolphin by the user) and writes (`put` streamed to the c
 `setModificationTime`; tested on images and by the user in Dolphin on the MEGA65). Read
 `NOTES.md` first: m65fs API, the helper's ownership model, timings, native-image lessons and
 this machine's KF6 setup. The worker finds the MEGA65 like the m65 tools
-(`Mega65Finder` in m65fs, not released yet: m65kio builds against m65fs's snapshot, CI from its
-main branch). Sessions are kept for a second between
+(`Mega65Finder` in m65fs; m65kio builds against the m65fs 0.4.0 release). Sessions are kept for a second between
 operations (KIO timeout special command). Inside disk images on the card
 (`m65:/GAMES/x.d81:/`): read, write, copy, move, folders in D81s, opened with the right-click
 "m65: Open dNN disk image as folder" (2026-11-30, tried by the user in Dolphin on the MEGA65); the
-same entry opens local disk images (`d64:` … `d82:`). Next steps: PETSCII
-text and BASIC programs readable in KDE programs (below), a system install for Dolphin without
-`QT_PLUGIN_PATH`, an m65fs release (0.4.0) so m65kio builds against a release again.
+same entry opens local disk images (`d64:` … `d82:`). Since then (2026-11-30): `__HEADER__`,
+BASIC programs and PETSCII text as editable text, the release archive with install.sh, m65fs
+0.4.0 released and used. Next steps: GitHub Actions on Node 24 (below), a first m65kio release.
+
+## To do: GitHub Actions on Node 24 (noted 2026-11-30)
+
+Every workflow run warns that `actions/checkout@v4`, `actions/upload-artifact@v4` and
+`actions/download-artifact@v4` run on Node.js 20, which is deprecated. Move all actions, in m65kio
+and in m65fs (`ci.yml`, `native.yml`, `release.yml`), to the releases that run on Node 24 (check
+each action's `action.yml`, `runs.using: node24`). Checked 2026-11-30: `actions/checkout`
+v7.0.1, `actions/upload-artifact` v7.0.2, `actions/download-artifact` v8.0.2, `actions/setup-java`
+v6.3.0 and `graalvm/setup-graalvm` v1.6.10 run on Node 24 (`@v1` already gets it); still to check:
+`ilammy/msvc-dev-cmd@v1` (m65fs, Windows). Read the major versions' release notes for breaking
+changes (artifact names, merge behaviour) before switching.
 
 ## Architecture
 

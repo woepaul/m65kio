@@ -82,8 +82,7 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
 
 ## Needed from m65fs (first steps)
 
-1. **Done (2026-11-28, m65fs "Unreleased", `remotesd.Mega65Finder`; m65kio builds against the
-   snapshot until m65fs 0.4.0).** Was: **Finding the MEGA65 as library API.** The CLI's logic is in `tools/M65fs.java`
+1. **Done (2026-11-28, `remotesd.Mega65Finder`, released in m65fs 0.4.0).** Was: **Finding the MEGA65 as library API.** The CLI's logic is in `tools/M65fs.java`
    (`machine()`, `discoverAndRemember()`, `targetCache()`), which is not exported: `M65_TARGET`;
    else the address remembered in `$XDG_CACHE_HOME/m65fs/target` (`~/.cache/m65fs/target`),
    used if it is on a wired interface and answers a quick check

@@ -91,12 +91,11 @@ files (Fedora: `cmake gcc-c++ extra-cmake-modules kf6-kio-devel qt6-qtbase-devel
 `dosfstools` and `mtools` for the tests. GraalVM for JDK 25 is downloaded by the build script
 if `$GRAALVM_HOME` isn't set.
 
-m65kio currently needs m65fs from source (the features it uses are not released yet; with
-m65fs 0.4.0 `tools/fetch-m65fs.sh` will fetch the release instead):
+m65kio builds against the m65fs release named in `pom.xml` (0.4.0), whose jar
+`tools/fetch-m65fs.sh` downloads and checks:
 
 ```sh
-git clone https://github.com/woepaul/m65fs ../m65fs
-(cd ../m65fs && ./mvnw -q -DskipTests install)
+tools/fetch-m65fs.sh        # m65fs-0.4.0.jar into ~/.m2 (SHA-256 checked)
 tools/build-native.sh       # target/native/libm65fs.so, about 10 s
 cmake -B build -DCMAKE_INSTALL_PREFIX=$HOME/.local
 cmake --build build && cmake --install build

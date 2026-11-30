@@ -40,7 +40,18 @@ else()
   message(WARNING "${M65KIO_NATIVE_LIB} not found (run tools/build-native.sh): not installed")
 endif()
 
-# Right-click "Open as Folder" for disk images on m65: (Dolphin opens only local archives as
-# folders on a click). Service menus in user directories must be executable.
-install(FILES src/worker/m65kio-open-image.desktop DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
-  PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+# Right-click "m65: Open disk image as folder" for disk images on m65: and local ones (Dolphin
+# opens only local archives as folders on a click, and m65kio declares none). Service menus in
+# user directories must be executable.
+install(PROGRAMS src/worker/m65kio-open-image DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
+set(M65KIO_OPEN_IMAGE "${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_LIBEXECDIR}/m65kio-open-image")
+foreach(FORMAT d64 d71 d81 d80 d82)  # one entry per format, so the label names it
+  configure_file(src/worker/m65kio-open-image.desktop.in m65kio-open-${FORMAT}.desktop @ONLY)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/m65kio-open-${FORMAT}.desktop" DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+endforeach()
+
+# Shorter MIME type names for disk images ("C1581 floppy image", Dolphin's Type column).
+find_package(SharedMimeInfo REQUIRED)
+install(FILES src/worker/m65kio-mime.xml DESTINATION "${KDE_INSTALL_MIMEDIR}")
+update_xdg_mimetypes("${KDE_INSTALL_MIMEDIR}")

@@ -94,6 +94,15 @@ check "d81: subfolder" "hello" "$(kioclient ls "d81:$LOCAL/disk.d81/sub" | grep 
 kioclient cat "d81:$LOCAL/disk.d81/sub/hello" > "$TMP/hello.local"
 check "d81: cat" "same" "$(cmp -s "$TMP/hello.prg" "$TMP/hello.local" && echo same || echo different)"
 check "d81: outside an image redirects to the folder" "disk.d81" "$(kioclient ls "d81:$LOCAL" | grep -x disk.d81)"
+: > "$LOCAL/new.d64"
+check "d81: empty local file becomes an image" ".|174848" "$(kioclient ls "d64:$LOCAL/new.d64")|$(stat -c %s "$LOCAL/new.d64")"
+
+# the menu entry's helper: which URL Dolphin is started with
+OPEN=$( (ls "$PREFIX"/lib*/libexec/m65kio-open-image 2>/dev/null || true) | head -1)
+open() { M65KIO_DOLPHIN=echo "$OPEN" "$1"; }
+check "open: image on the card" "m65:/GAMES/x.d81:/" "$(open m65:/GAMES/x.d81)"
+check "open: local path" "d81:/home/u/My Disk.d81" "$(open "/home/u/My Disk.d81")"
+check "open: file URL, upper case" "d64:/home/u/My Disk.D64" "$(open "file:///home/u/My%20Disk.D64")"
 check "image still clean (fsck)" "ok" "$(fsck.fat -n "$IMG" >/dev/null 2>&1 && echo ok || fsck.fat -n "$IMG" 2>&1 | tail -3)"
 
 [[ $fails == 0 ]] && echo "== all passed" || { echo "== $fails failed"; exit 1; }

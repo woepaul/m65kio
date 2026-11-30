@@ -13,11 +13,11 @@ this machine's KF6 setup. The worker finds the MEGA65 like the m65 tools
 (`Mega65Finder` in m65fs, not released yet: m65kio builds against m65fs's snapshot, CI from its
 main branch). Sessions are kept for a second between
 operations (KIO timeout special command). Inside disk images on the card
-(`m65:/GAMES/x.d81:/`): read, write, copy, move, folders in D81s (2026-11-30, tried by the user in
-Dolphin on the MEGA65). Local images through `d64:`...`d82:` (open with a click, as archives);
-images on the card through the right-click "Open as Folder". Next steps: disk images (`d81:` etc., after m65fs
-M11), a system install for Dolphin without `QT_PLUGIN_PATH`, an m65fs release (0.4.0) so
-m65kio builds against a release again.
+(`m65:/GAMES/x.d81:/`): read, write, copy, move, folders in D81s, opened with the right-click
+"m65: Open dNN disk image as folder" (2026-11-30, tried by the user in Dolphin on the MEGA65); the
+same entry opens local disk images (`d64:` … `d82:`). Next steps: PETSCII
+text and BASIC programs readable in KDE programs (below), a system install for Dolphin without
+`QT_PLUGIN_PATH`, an m65fs release (0.4.0) so m65kio builds against a release again.
 
 ## Architecture
 
@@ -52,12 +52,10 @@ Dolphin ── KIO ── kioworker process
 - KIO workers are single threaded: the thread that calls `m65Call` is attached to the VM, the
   callbacks run on the same thread.
 
-- **One library, one plugin, all protocols:** `m65:`, `d81:`, `d64:` and `d71:` share the same
-  `libm65fs.so` (m65fs, its M11 disk image provider and the bridge) and the same worker plugin,
-  whose metadata lists all four protocols (one plugin can serve several, as KDE's `archive`
-  worker does for tar/zip/ar). `m65Call` gets the URL's protocol; the Java side picks the file
-  system: m65fs (and through it images on the card) for `m65:`, the M11 provider on a local
-  file for the others. The VM starts once per `kioworker` process, whatever the protocol.
+- **One library, one plugin, all protocols:** `m65:` (images on the card are folders inside it)
+  and `d64:` … `d82:` for local disk images share the same `libm65fs.so` and plugin; a kioworker
+  process serves one protocol and tells the bridge at start (`Bridge.setProtocol`). Images are
+  opened with the menu entry "m65: Open dNN disk image as folder" (`NOTES.md`).
 
 ## Operations
 
@@ -108,6 +106,18 @@ With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses, already i
    No isolate handling needed: `JNI_CreateJavaVM` creates the isolate.
 4. A tiny C test program first, then the C++ worker with CMake and KF6.
 
+## Next: PETSCII text and BASIC programs readable in KDE programs (noted 2026-11-30)
+
+Ways to open PETSCII text files and BASIC programs (on the card and inside disk images) as
+readable text, e.g. in Kate, like `m65.cat -p`/`-P` and `m65.cat -b` do. m65fs has the pieces:
+`cbm.Petscii` (both character sets), `cbm.BasicLister` (BASIC 2, 7, 65, 4, 3.5; petcat's
+`{clr}` names) and `cbm.BasicTokenizer` (the reverse, so writing back is possible). Design idea
+in `../m65fs/docs/cbm-disk-images.md` §3.5a: views of a file as pseudo-files named with `__`
+(`__BASIC__`, `__TEXT_LOWER__`, `__TEXT_UPPER__`; `_` can't collide with CBM names), opened like
+a folder. To decide: how Dolphin offers it (pseudo-folder, "Open as …" service menu, a URL
+suffix), which character set by default, and whether writing back (tokenizing) comes in the
+first step.
+
 ## Deliverables, in order
 
 1. **Spike** (above): JNI entry and JNI callbacks in a `native-image --shared` library (done).
@@ -117,14 +127,11 @@ With GraalVM for JDK 25 (the one m65fs's `tools/build-native.sh` uses, already i
 3. **Into disk images on the card:** `m65:/GAMES/x.d81:/INTRO`, once m65fs has M11
    (D64/D71/D81 provider, `../m65fs/PLAN.md` §2.7). The bridge is written against NIO `Path`s
    from the start, so this is mostly the URL split plus Dolphin's "open as folder"
-   (`NOTES.md`, "Related plans").
-4. **`d81:`, `d64:`, `d71:` protocols for local disk images:** the same worker plugin and the
-   same M11 provider, opened on a local file instead of a channel into the card. Dolphin then
-   browses local D64/D81 collections like zip archives: copy single programs out, drop files
-   in. No MEGA65, network or helper involved, so it is easy to test and useful to everyone with
-   disk images. Needs a MIME type per format (shipped by m65kio, by extension and size) and
-   `archiveMimetype` in the worker metadata. Depends on M11. No extra build artifact: same
-   library and plugin as `m65:` (see Architecture).
+   (`NOTES.md`, "Related plans"). Done 2026-11-30, opened with the right-click "m65: Open dNN
+   disk image as folder".
+4. **`d64:` … `d82:` protocols for local disk images:** done 2026-11-30, opened with the menu
+   entry "m65: Open dNN disk image as folder" (no `archiveMimetype`: a click keeps opening images
+   in their application); an empty local file becomes an empty image.
 
 ## Licence
 

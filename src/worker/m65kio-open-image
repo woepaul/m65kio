@@ -1,0 +1,24 @@
+#!/bin/sh
+# "m65: Open disk image as folder" (m65kio-open-image.desktop): opens a disk image as a folder
+# in Dolphin.
+#   m65:/GAMES/x.d81           -> m65:/GAMES/x.d81:/   (on the MEGA65's card)
+#   /home/you/x.d81, file://…  -> d81:/home/you/x.d81  (on this computer; d64: … d82: likewise)
+# M65KIO_DOLPHIN: the program to run instead of dolphin (for tests).
+dolphin=${M65KIO_DOLPHIN:-dolphin}
+url=$1
+case $url in
+  m65:*)
+    exec "$dolphin" "$url:/" ;;
+  file://*)
+    path=${url#file://}
+    path=${path#localhost}
+    # percent-decode (%20 -> space, …)
+    path=$(printf '%b' "$(printf '%s' "$path" | sed 's/\\/\\\\/g; s/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')") ;;
+  *)
+    path=$url ;;
+esac
+ext=$(printf '%s' "${path##*.}" | tr 'A-Z' 'a-z')
+case $ext in
+  d64|d71|d81|d80|d82) exec "$dolphin" "$ext:$path" ;;
+  *) echo "m65kio-open-image: not a disk image: $url" >&2; exit 1 ;;
+esac

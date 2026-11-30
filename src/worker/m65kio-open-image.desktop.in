@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/x-commodore-@FORMAT@-disk;
+X-KDE-Protocols=m65,file
+X-KDE-Priority=TopLevel
+Actions=openImageAsFolder
+
+# Opens a disk image as a folder: on the MEGA65's card as m65:/.../x.d81:/, on this computer as
+# d81:/.../x.d81 (m65kio-open-image does the mapping; an empty local file becomes an empty image).
+# Only for this format's MIME type, on m65: and local files. CMake makes one file per format
+# (d64, d71, d81, d80, d82) from this template, so each label names its format.
+[Desktop Action openImageAsFolder]
+Name=m65: Open @FORMAT@ disk image as folder
+Icon=media-floppy
+Exec=@M65KIO_OPEN_IMAGE@ %u

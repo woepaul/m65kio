@@ -84,4 +84,19 @@ class LocalImagesTest {
     assertEquals(List.of("w", "x"), namesInFile(d81, "/"));
     assertEquals(List.of("y"), namesInFile(other, "/"));
   }
+
+  @Test
+  void emptyFileBecomesAnImage() throws IOException {
+    var empty = tmp.resolve("games/new.d64");
+    Files.createFile(empty);
+    var d64 = new Ops(new LocalImages("d64"));
+    var r = new OpsTest.Recorder();
+    d64.listDir(empty.toString(), r);
+    assertEquals(List.of("."), r.listed.stream().map(OpsTest.Entry::name).toList());
+    assertEquals(174_848, Files.size(empty));
+    var text = tmp.resolve("games/notes.d64");  // not empty: never touched
+    Files.writeString(text, "not an image");
+    assertThrows(IOException.class, () -> d64.listDir(text.toString(), new OpsTest.Recorder()));
+    assertEquals("not an image", Files.readString(text));
+  }
 }

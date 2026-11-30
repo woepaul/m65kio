@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shorter names for Commodore disk images (shared-mime-info's "Commodore 1581 floppy disk
+     image" is long for Dolphin's Type column; it also calls D64 a 1571). Installed to
+     <datadir>/mime/packages, which takes precedence over the system's definitions. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-commodore-d64-disk">
+    <comment>C1541 floppy image</comment>
+    <glob pattern="*.d64"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-d71-disk">
+    <comment>C1571 floppy image</comment>
+    <glob pattern="*.d71"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-d81-disk">
+    <comment>C1581 floppy image</comment>
+    <glob pattern="*.d81"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-d80-disk">
+    <comment>C8050 floppy image</comment>
+    <glob pattern="*.d80"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-d82-disk">
+    <comment>C8250 floppy image</comment>
+    <glob pattern="*.d82"/>
+  </mime-type>
+</mime-info>

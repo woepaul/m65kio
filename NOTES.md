@@ -188,19 +188,19 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
   `formatEmptyImages` is on, so Dolphin's empty new `x.d81` is a formatted image.
 - **Dolphin opens a file as a folder only if it is local** (`DolphinView::openItemAsFolderUrl`:
   `browseThroughArchives && item.isFile() && url.isLocalFile()`; that setting, "Browse
-  compressed files as folders", is off by default), then the scheme becomes the
-  protocol whose `archiveMimetype` matches: `file:/x.d81` -> `d81:/x.d81`). For m65: files a
-  click always means "open with an application", whatever the worker declares. Hence: the
-  plugin also serves `d64:`, `d71:`, `d81:`, `d80:`, `d82:` with `archiveMimetype`
-  (shared-mime-info has `application/x-commodore-d64-disk` etc., nothing to ship), and a
-  service menu (`src/worker/m65kio-open-image.desktop`, `X-KDE-Protocols=m65`) runs
-  `dolphin URL:/` for images on the card. A Dolphin patch (allow it when the archive protocol
-  is the item's own) would be the clean fix; not proposed yet.
-- Local image URLs are archive-style: Dolphin builds `d81:/home/x.d81/sub` (KIO appends child
-  names with `/`), so the image is the first path component that is a regular file
-  (`LocalImages`); `x.d81:/sub` works too. Outside an image (`d81:/home`, going up) the worker
-  redirects to `file:`. One kioworker process serves one protocol: the worker passes its
-  protocol (kioworker's argv[1]) to `Bridge.setProtocol` once.
+  compressed files as folders", is off by default). For m65: files a click always means "open
+  with an application", whatever the worker declares. So disk images open through a service
+  menu, "m65: Open d81 disk image as folder" (one entry per format, made by CMake from `src/worker/m65kio-open-image.desktop.in`, so the label names the format): only for
+  the D64/D71/D81/D80/D82 MIME types (shared-mime-info has `application/x-commodore-*-disk`;
+  an empty `x.d81` gets the type by its name, checked with `kmimetypefinder6`), on m65: and
+  local files (`X-KDE-Protocols=m65,file`). Its helper `m65kio-open-image` (libexec) starts
+  `dolphin m65:/…/x.d81:/` or `dolphin d81:/home/…/x.d81` (protocol from the extension; KIO
+  passes local files as paths or `file://` URLs). Only the preferred application of a type
+  shows in the context menu's top section ("Open with X"); service menus go further down.
+- Local disk images: the plugin also serves `d64:` … `d82:`, without `archiveMimetype` (the
+  user wants a click to keep opening images in their application; with it, and Dolphin's
+  setting on, a click opened a local image like a zip). An empty file with such a name is
+  formatted as an empty image when it is opened (as `formatEmptyImages` on the card).
 - Service menu Exec: the desktop entry spec allows only double quotes, `$` and `"` escaped
   (`desktop-file-validate`); user service menus must be executable.
 - With a non-system prefix (`~/.local`) ECM installs plugins to `lib64/plugins`, not
@@ -276,3 +276,11 @@ For m65kio that means:
 5. Writes inside an image on the card: the M11 provider buffers its changes, m65fs writes the
    whole image (800 KB for a D81) back contiguously on close. Names inside images are PETSCII;
    M11 maps them to Unicode both ways, KIO sees Unicode.
+
+## Disk image type names (2026-11-30)
+
+shared-mime-info names the types "Commodore 1581 floppy disk image" (and calls D64 a 1571).
+`src/worker/m65kio-mime.xml` (installed to `<datadir>/mime/packages`, CMake runs
+`update-mime-database`) redefines the comments as "C1541 floppy image" … "C8250 floppy image".
+A type's XML in the user's mime directory replaces the system's for Qt (comment and its
+translations), so the system's translated names no longer show; globs and icons are merged.

@@ -1,5 +1,6 @@
 package io.github.paw.m65kio;
 
+import io.github.paw.m65fs.cbm.EmptyImage;
 import io.github.paw.m65fs.cbm.nio.CbmFileSystem;
 import io.github.paw.m65fs.cbm.nio.CbmFileSystemProvider;
 import io.github.paw.m65fs.cbm.nio.ImagePath;
@@ -7,15 +8,16 @@ import java.io.IOException;
 import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.spi.FileSystemProvider;
 import java.util.Map;
 
 /**
  * {@code d64:}, {@code d71:}, {@code d81:}, {@code d80:}, {@code d82:} paths: disk images on this
- * computer, no MEGA65 involved. Dolphin opens a clicked {@code /home/x.d81} as
- * {@code d81:/home/x.d81} (the protocol declares the image's MIME type as an archive), and the
- * folders inside as {@code d81:/home/x.d81/sub}: the image is the first path component that is a
- * regular file, as for KDE's archive workers. m65fs's {@code /home/x.d81:/sub} works too. A path
+ * computer, no MEGA65 involved, opened by the menu entry "m65: Open disk image as folder" as
+ * {@code d81:/home/x.d81}; Dolphin builds the folders inside as {@code d81:/home/x.d81/sub}: the
+ * image is the first path component that is a regular file, as for KDE's archive workers. An
+ * empty file is formatted as an empty image first. m65fs's {@code /home/x.d81:/sub} works too. A path
  * that leads into no image is a {@link NotInImageException} (the worker redirects to
  * {@code file:}). The image last used stays open until {@link #release()}; its changes are
  * written to the file then.
@@ -64,11 +66,30 @@ final class LocalImages implements Locator {
     var file = s.image().toRealPath();
     if (image == null || !file.equals(imageFile) || (write && !imageWritable)) {
       release();
-      image = provider.newFileSystem(file, Map.of("readOnly", !write));
+      formatIfEmpty(file);
+      try {
+        image = provider.newFileSystem(file, Map.of("readOnly", !write));
+      } catch (UnsupportedOperationException e) {
+        throw new IOException(file + ": not a " + provider.getScheme() + " disk image (" + e.getMessage() + ")", e);
+      }
       imageFile = file;
       imageWritable = write;
     }
     return image.getPath(s.inner());
+  }
+
+  /**
+   * An empty file named {@code *.d64}, {@code *.d71}, {@code *.d81}, {@code *.d80} or {@code *.d82}
+   * becomes an empty disk image (as m65fs's {@code formatEmptyImages} does on the card), so a new
+   * empty file can be opened as a folder. Files with content are never touched.
+   */
+  private static void formatIfEmpty(Path file) throws IOException {
+    if (Files.size(file) == 0) {
+      var format = EmptyImage.formatFor(file.getFileName().toString());
+      if (format.isPresent()) {
+        Files.write(file, EmptyImage.create(format.get()), StandardOpenOption.WRITE);
+      }
+    }
   }
 
   @Override

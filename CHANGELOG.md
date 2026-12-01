@@ -9,6 +9,7 @@ to run without one.
 - **Disk name and ID** are edited from the context menu now: right-click a disk image, "m65: Edit D81 disk name and ID": a dialog with the disk name, ID and DOS type, checked as you type (name up to 16 characters, ID and DOS type 2); OK renames the disk. `__HEADER__` is no longer listed inside images, so select-all and copy take only the files.
 - **Copying from one disk image into another on the card is fast:** both images stay open instead of being swapped for every file (20 small files from a D64 into a D81: 48.6 s before, 1.2 s now).
 - **Error messages start with a capital letter**, and a C128 CP/M disk says "Not a regular CBM DOS disk (CP/M, another format, or damaged) …" instead of a broken directory chain (both from m65fs, with its next release).
+- **Directory order in disk images:** Sort By → Created shows the files in the order of the disk's directory, as `DIR` lists them. CBM DOS has no times, so the "creation time" of a file in an image is its position (1, 2, …, shown as seconds after 1 Jan 1970). On the card the times stay real.
 
 ## 0.1.0 (2026-11-30)
 

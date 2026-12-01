@@ -356,3 +356,18 @@ all images (a write could rename or delete an image file); a read of an image fi
 one. So copying out of an image onto the card still reopens it per file (a read of the image,
 no write-back); not measured. Local images don't need this: `d64:` and `d81:` are different
 workers, each with its own image.
+
+## Directory order as creation time (2026-12-01)
+
+Dolphin always sorts (`KFileItemModel`), there is no "as listed". Inside disk images the worker
+sets `UDS_CREATION_TIME` to the entry's position in its directory (1, 2, …; m65fs lists in
+directory order; `Ops.position` for a stat), so Sort By → Created is the `DIR` order. Decided
+(user, 2026-12-01): images only, on the card FAT has real creation times; plain small numbers
+(shown as 1970), which a later reorder dialog can rewrite. Modified stays real (KIO copies it).
+New `created` argument of `listEntry`/`statEntry` (Sink, Callbacks, JNI signature `JJJZ`,
+reachability metadata, smoke.c), negative for none.
+- **Planned: reordering** with a dialog and a hidden `__ENTRY_SEQUENCE__` (the names in order,
+  like `__HEADER__`). When the dialog closes after a save it must refresh the folder in Dolphin
+  like F5 (user, 2026-12-01): `KDirNotify::emitFilesAdded(folderUrl)` (KIOCore,
+  `<KDirNotify>`), and the new positions re-sort it.
+

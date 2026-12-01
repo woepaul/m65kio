@@ -96,6 +96,7 @@ check "d81: local image" "hello sub" "$(kioclient ls "d81:$LOCAL/disk.d81" | gre
 $K --overwrite copy "$TMP/header" "d81:$LOCAL/disk.d81/__HEADER__"
 check "d81: header written (local image)" "my games|mg|3d" "$(kioclient cat "d81:$LOCAL/disk.d81/__HEADER__" | paste -sd'|')"
 check "d81: CBM file type shown" "PRG" "$(kioclient stat "d81:$LOCAL/disk.d81/hello" | awk '$1 == "DISPLAY_TYPE" { print $2 }')"
+check "d81: directory order as creation time" "00:00:02 1970" "$(TZ=UTC kioclient stat "d81:$LOCAL/disk.d81/sub" | awk '$1 == "CREATION_TIME" { print $5, $6 }')"
 check "d81: subfolder" "hello" "$(kioclient ls "d81:$LOCAL/disk.d81/sub" | grep -v '^\.$')"
 kioclient cat "d81:$LOCAL/disk.d81/sub/hello" > "$TMP/hello.local"
 check "d81: cat" "same" "$(cmp -s "$TMP/hello.prg" "$TMP/hello.local" && echo same || echo different)"

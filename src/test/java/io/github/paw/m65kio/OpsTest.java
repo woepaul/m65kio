@@ -82,9 +82,9 @@ class OpsTest {
     }
   }
 
-  record Entry(String name, long size, long mtime, boolean isDir, String type, String mime) {
+  record Entry(String name, long size, long mtime, long created, boolean isDir, String type, String mime) {
     Entry(String name, long size, long mtime, boolean isDir) {
-      this(name, size, mtime, isDir, null, null);
+      this(name, size, mtime, -1, isDir, null, null);
     }
   }
 
@@ -120,13 +120,13 @@ class OpsTest {
     }
 
     @Override
-    public void listEntry(String name, long size, long mtime, boolean isDir, String type, String mime) {
-      listed.add(new Entry(name, size, mtime, isDir, type, mime));
+    public void listEntry(String name, long size, long mtime, long created, boolean isDir, String type, String mime) {
+      listed.add(new Entry(name, size, mtime, created, isDir, type, mime));
     }
 
     @Override
-    public void statEntry(String name, long size, long mtime, boolean isDir, String type, String mime) {
-      stated.add(new Entry(name, size, mtime, isDir, type, mime));
+    public void statEntry(String name, long size, long mtime, long created, boolean isDir, String type, String mime) {
+      stated.add(new Entry(name, size, mtime, created, isDir, type, mime));
     }
 
     @Override
@@ -318,6 +318,14 @@ class OpsTest {
     assertEquals(List.of(".", "hello", "notes"), r2.listed.stream().map(Entry::name).sorted().toList());
     assertEquals(List.of("hello PRG", "notes SEQ"), r2.listed.stream().filter(e -> e.type() != null)
         .map(e -> e.name() + " " + e.type()).sorted().toList());
+    // the directory order as "creation time" (Dolphin: Sort By -> Created)
+    assertEquals(List.of(". -1", "hello 1", "notes 2"), r2.listed.stream().map(e -> e.name() + " " + e.created()).toList());
+    var st = new Recorder();
+    ops().stat("/GAMES/disk.d81:/notes", st);
+    assertEquals(2, st.stated.getFirst().created());
+    var card = new Recorder();
+    ops().stat("/GAMES/disk.d81", card);
+    assertEquals(-1, card.stated.getFirst().created());  // on the card: none (FAT has real times)
     var g = new Recorder();
     ops().get("/GAMES/disk.d81:/hello", g);
     assertEquals("10 PRINT", g.data.toString());

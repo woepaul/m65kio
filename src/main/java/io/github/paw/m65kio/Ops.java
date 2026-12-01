@@ -61,12 +61,33 @@ final class Ops {
       var p = resolve(view.get().file(), false);
       var a = attributes(p);
       byte[] text = show(view.get().view(), p, a);
-      sink.statEntry(name(p) + view.get().view().suffix(), text.length, mtime(a), false, null, "text/plain");
+      sink.statEntry(name(p) + view.get().view().suffix(), text.length, mtime(a), -1, false, null, "text/plain");
       return;
     }
     var p = resolve(path, false);
     var a = attributes(p);
-    sink.statEntry(name(p), a.size(), mtime(a), a.isDirectory(), type(a), mime(p, a));
+    sink.statEntry(name(p), a.size(), mtime(a), position(p), a.isDirectory(), type(a), mime(p, a));
+  }
+
+  /**
+   * A file's position in its directory inside a disk image (1, 2, …), else -1: the "creation
+   * time" of the entries there (CBM DOS has no times), so Dolphin's "Sort By → Created" shows
+   * the directory order. The image is in memory, so counting costs nothing.
+   */
+  private static long position(Path p) throws IOException {
+    if (!inImage(p) || p.getParent() == null || p.getFileName() == null) {
+      return -1;
+    }
+    long i = 0;
+    try (var s = Files.newDirectoryStream(p.getParent())) {
+      for (var q : s) {
+        i++;
+        if (q.getFileName().equals(p.getFileName())) {
+          return i;
+        }
+      }
+    }
+    return -1;  // (not listed: __HEADER__)
   }
 
   /** File {@code p} as text ({@link View}). */
@@ -89,11 +110,13 @@ final class Ops {
     // "." first: the directory itself, from which KIO clients (Dolphin) learn that it is
     // writable, also when it is empty or opened directly by URL
     var self = Files.readAttributes(dir, BasicFileAttributes.class);
-    sink.listEntry(".", 0, mtime(self), true, null, null);
+    sink.listEntry(".", 0, mtime(self), -1, true, null, null);
+    long position = 0;  // in disk images the "creation time" (see position(Path))
     try (var s = Files.newDirectoryStream(dir)) {
       for (var p : s) {
         var a = attributes(p);
-        sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), a.isDirectory(), type(a), mime(p, a));
+        sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), inImage(p) ? ++position : -1, a.isDirectory(),
+            type(a), mime(p, a));
       }
     }
   }

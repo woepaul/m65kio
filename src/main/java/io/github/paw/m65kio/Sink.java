@@ -10,12 +10,14 @@ interface Sink {
    * One directory entry of a listing; {@code mtime} in seconds since the epoch; {@code type} the
    * CBM file type inside disk images, as {@code m65.ls -l} shows it ({@code PRG}, {@code SEQ<},
    * {@code PRG*}), else null; {@code mime} the MIME type if the worker knows it better than KIO
-   * would from the name ({@code application/x-cbm-basic}), else null.
+   * would from the name ({@code application/x-cbm-basic}), else null; {@code created} the
+   * entry's position in its directory inside a disk image (1, 2, …: CBM DOS has no times, so
+   * Dolphin's "Sort By → Created" shows the directory order), else negative.
    */
-  void listEntry(String name, long size, long mtime, boolean isDir, String type, String mime);
+  void listEntry(String name, long size, long mtime, long created, boolean isDir, String type, String mime);
 
   /** The entry a stat asked for. */
-  void statEntry(String name, long size, long mtime, boolean isDir, String type, String mime);
+  void statEntry(String name, long size, long mtime, long created, boolean isDir, String type, String mime);
 
   /** The size of the file a get sends. */
   void totalSize(long size);

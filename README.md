@@ -28,6 +28,9 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
   characters each), as `DIR` shows them (`new disk`, `00`, `3d`). OK renames the disk, on the
   card and locally. Scripts can do the same with the image's hidden file `__HEADER__` (three
   lines: `kioclient cat m65:/x.d81:/__HEADER__`, and copy a file over it).
+- **Directory order:** in a disk image, View → Sort By → Created lists the files as `DIR` does,
+  in the order of the disk's directory. (CBM DOS has no times; the "creation time" of a file in
+  an image is its position, 1, 2, …, shown as seconds after 1 Jan 1970.)
 - **BASIC programs as text:** right-click a BASIC program, "m65: Edit as BASIC text", and it
   opens in your text editor as a listing (`10 PRINT "HELLO"`, keywords in capitals, `{clr}`-style
   names for control codes, as `m65.cat -b`). Save, and the text is tokenized back into the

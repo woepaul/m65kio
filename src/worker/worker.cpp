@@ -162,7 +162,7 @@ private:
     }
   }
 
-  static KIO::UDSEntry entry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type,
+  static KIO::UDSEntry entry(const QString &name, qint64 size, qint64 mtime, qint64 created, bool isDir, const QString &type,
                              const QString &mime) {
     KIO::UDSEntry e;
     e.reserveStrings(3);
@@ -175,24 +175,28 @@ private:
       // no extension to derive one from)
       e.fastInsert(KIO::UDSEntry::UDS_DISPLAY_TYPE, type);
     }
-    e.reserveNumbers(4);
+    e.reserveNumbers(5);
     e.fastInsert(KIO::UDSEntry::UDS_NAME, name);
     e.fastInsert(KIO::UDSEntry::UDS_FILE_TYPE, isDir ? S_IFDIR : S_IFREG);
     e.fastInsert(KIO::UDSEntry::UDS_SIZE, size);
     e.fastInsert(KIO::UDSEntry::UDS_MODIFICATION_TIME, mtime);
+    if (created >= 0) {
+      // in disk images the directory position (1, 2, …; CBM DOS has no times): "Sort By → Created"
+      e.fastInsert(KIO::UDSEntry::UDS_CREATION_TIME, created);
+    }
     e.fastInsert(KIO::UDSEntry::UDS_ACCESS, isDir ? 0755 : 0644);
     return e;
   }
 
   // m65kio::Receiver
-  void onListEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type,
+  void onListEntry(const QString &name, qint64 size, qint64 mtime, qint64 created, bool isDir, const QString &type,
                    const QString &mime) override {
-    listEntry(entry(name, size, mtime, isDir, type, mime));
+    listEntry(entry(name, size, mtime, created, isDir, type, mime));
   }
 
-  void onStatEntry(const QString &name, qint64 size, qint64 mtime, bool isDir, const QString &type,
+  void onStatEntry(const QString &name, qint64 size, qint64 mtime, qint64 created, bool isDir, const QString &type,
                    const QString &mime) override {
-    m_stat = entry(name, size, mtime, isDir, type, mime);
+    m_stat = entry(name, size, mtime, created, isDir, type, mime);
   }
 
   void onTotalSize(qint64 size) override { totalSize(size); }

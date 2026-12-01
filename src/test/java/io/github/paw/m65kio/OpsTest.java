@@ -145,6 +145,21 @@ class OpsTest {
   }
 
   @Test
+  void petsciiTextConvertedFromAsciiReadsAsText() throws IOException {
+    // as the card's TYPEME: capitals at $61-$7A ("Quick" = $71 $55 $49 $43 $4B)
+    byte[] typeme = {0x71, 0x55, 0x49, 0x43, 0x4b, 0x20, 0x74, 0x49, 0x50, 0x53, 0x0d};
+    ops().put("/QUICK.SEQ", false, -1, new Recorder().send(typeme));
+    var g = new Recorder();
+    ops().get("/QUICK.SEQ.__TEXT__", g);
+    assertEquals("Quick Tips\n", g.data.toString());
+    ops().put("/QUICK.SEQ.__TEXT__", true, -1, new Recorder().send("Quick Tips\nNew\n"));
+    var back = new Recorder();
+    ops().get("/QUICK.SEQ", back);
+    assertArrayEquals(new byte[] {0x71, 0x55, 0x49, 0x43, 0x4b, 0x20, 0x74, 0x49, 0x50, 0x53, 0x0d, 0x6e, 0x45, 0x57, 0x0d},
+        back.data.toByteArray());  // unchanged bytes, and the new capital in the file's form
+  }
+
+  @Test
   void listRoot() throws IOException {
     Recorder r = new Recorder();
     ops().listDir("/", r);

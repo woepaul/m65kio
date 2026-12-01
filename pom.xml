@@ -28,7 +28,7 @@
          ~/.m2 (checksum in tools/m65fs.sha256). 0.1.0-SNAPSHOT: the sources,
          (cd ../m65fs && ./mvnw -q -DskipTests install); CI builds them from m65fs's main.
          Override: -Dm65fs.version=..., in the scripts M65FS_VERSION=... -->
-    <m65fs.version>0.5.0</m65fs.version>
+    <m65fs.version>0.5.4</m65fs.version>
   </properties>
 
   <dependencyManagement>

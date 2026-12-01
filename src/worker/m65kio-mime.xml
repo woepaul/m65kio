@@ -32,8 +32,8 @@
     <generic-icon name="folder"/>
   </mime-type>
   <!-- BASIC programs: the m65kio worker gives programs in disk images this type when they are
-       BASIC (by content); *.prg files elsewhere get "CBM program" by name. Both get the
-       right-click entry "m65: Edit as BASIC text". -->
+       BASIC (by content); *.prg files elsewhere (card, local) get "CBM program" by name. Both get
+       the right-click entry "m65: Edit as BASIC text". -->
   <mime-type type="application/x-cbm-basic">
     <comment>CBM BASIC program</comment>
     <sub-class-of type="application/x-cbm-prg"/>

@@ -71,7 +71,8 @@ sealed interface View {
     @Override
     public byte[] store(byte[] text, byte[] original, String name) throws IOException {
       try {
-        return PetsciiText.encode(new String(text, StandardCharsets.UTF_8), charset);
+        // duplicate glyphs (capitals at $61-$7A in an ASCII-converted text) in the form the original uses
+        return PetsciiText.encode(new String(text, StandardCharsets.UTF_8), charset, original);
       } catch (PetsciiText.EncodingException e) {
         throw new MessageException(name + ": not saved, " + e.getMessage());
       }

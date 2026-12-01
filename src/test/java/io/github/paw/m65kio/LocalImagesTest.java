@@ -123,6 +123,18 @@ class LocalImagesTest {
   }
 
   @Test
+  void plainLocalProgramAsText() throws Exception {
+    var prg = tmp.resolve("games/ron.prg");  // no disk image: the file itself
+    Files.write(prg, BasicTokenizer.tokenize("10 PRINT \"HI\"\n", Dialect.BASIC_2, Petscii.Charset.UPPER));
+    var g = new OpsTest.Recorder();
+    ops.get(prg + ".__BASIC__", g);
+    assertEquals("10 PRINT \"HI\"\n", g.data.toString());
+    ops.put(prg + ".__BASIC__", true, -1, new OpsTest.Recorder().send("10 PRINT \"BYE\"\n"));
+    assertArrayEquals(BasicTokenizer.tokenize("10 PRINT \"BYE\"\n", Dialect.BASIC_2, Petscii.Charset.UPPER),
+        Files.readAllBytes(prg));
+  }
+
+  @Test
   void petsciiTextInBothSets() throws IOException {
     byte[] seq = {(byte) 0x93, (byte) 0xc8, 0x45, 0x4c, 0x4c, 0x4f, 0x0d};  // {clr}Hello, CR
     ops.put(base + "/notes.seq", false, -1, new OpsTest.Recorder().send(seq));

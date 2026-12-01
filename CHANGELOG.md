@@ -6,6 +6,10 @@ to run without one.
 
 ## Unreleased
 
+- **"Edit as PETSCII text" reads ASCII-converted files as text:** capitals at $61-$7A (as in the card's `TYPEME`) show as capitals, not `{$71}uick`; saving keeps the file's own forms (m65fs 0.5.4).
+- "m65: Edit as BASIC text" and "m65: Edit as PETSCII text" also for `*.prg` and `*.seq` files on
+  this computer, outside disk images.
+
 ## 0.2.1 (2026-12-01)
 
 The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.

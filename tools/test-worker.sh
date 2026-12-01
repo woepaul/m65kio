@@ -130,8 +130,14 @@ $K copy "$TMP/basic.prg" "d81:$LOCAL/disk.d81/"
 $K --overwrite copy "$TMP/basic.txt" "d81:$LOCAL/disk.d81/basic.__BASIC__"
 check "basic: edited in a local image" '10 PRINT "BYE"|20 GOTO 10' "$(kioclient cat "d81:$LOCAL/disk.d81/basic.__BASIC__" | paste -sd'|')"
 check "basic: machine code refused" "not a BASIC program" "$(kioclient cat "d81:$LOCAL/disk.d81/sub/hello.__BASIC__" 2>&1 | grep -o 'not a BASIC program')"
+cp "$TMP/basic.prg" "$LOCAL/local.prg"
+check "basic: listing of a local file" '10 PRINT "HI"' "$(kioclient cat "d81:$LOCAL/local.prg.__BASIC__")"
+$K --overwrite copy "$TMP/basic.txt" "d81:$LOCAL/local.prg.__BASIC__"
+check "basic: local file edited" '10 PRINT "BYE"|20 GOTO 10' "$(kioclient cat "d81:$LOCAL/local.prg.__BASIC__" | paste -sd'|')"
 EDIT=$((find "$PREFIX"/lib*/libexec "$PREFIX"/libexec -name m65kio-edit-as -type f 2>/dev/null || true) | head -1)
 check "edit: URL opened" "d64:/home/u/x.d64/hello.__BASIC__" "$(M65KIO_OPEN=echo "$EDIT" .__BASIC__ d64:/home/u/x.d64/hello)"
+check "edit: local path" "d81:/home/u/x.prg.__BASIC__" "$(M65KIO_OPEN=echo "$EDIT" .__BASIC__ /home/u/x.prg)"
+check "edit: local URL" "d81:/home/u/x.prg.__BASIC__" "$(M65KIO_OPEN=echo "$EDIT" .__BASIC__ file:///home/u/x.prg)"
 # PETSCII text: {clr}Hello, CR
 printf '\x93\xc8\x45\x4c\x4c\x4f\x0d' > "$TMP/notes.seq"
 $K copy "$TMP/notes.seq" m65:/GAMES/NOTES.SEQ
@@ -142,6 +148,8 @@ printf 'Bye\n' > "$TMP/notes.txt"
 $K --overwrite copy "$TMP/notes.txt" m65:/GAMES/DISK.D81:/notes.__TEXT__
 check "text: edited in an image on the card" "c259450d" "$(kioclient cat m65:/GAMES/DISK.D81:/notes | od -An -tx1 | tr -d ' \n')"
 check "text: upper case set" "ye" "$(kioclient cat m65:/GAMES/DISK.D81:/notes.__TEXT_UPPER__ | grep -o 'YE' | tr 'A-Z' 'a-z')"
+cp "$TMP/notes.seq" "$LOCAL/notes.seq"
+check "text: local file" "{clr}Hello" "$(kioclient cat "d81:$LOCAL/notes.seq.__TEXT__")"
 
 # the menu entry's helper: which URL Dolphin is started with
 OPEN=$((find "$PREFIX"/lib*/libexec "$PREFIX"/libexec -name m65kio-open-image -type f 2>/dev/null || true) | head -1)

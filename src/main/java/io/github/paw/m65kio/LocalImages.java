@@ -20,7 +20,8 @@ import java.util.Map;
  * empty file is formatted as an empty image first. m65fs's {@code /home/x.d81:/sub} works too. A path
  * that leads into no image is a {@link NotInImageException} (the worker redirects to
  * {@code file:}). The image last used stays open until {@link #release()}; its changes are
- * written to the file then.
+ * written to the file then. A local file whose name is no disk image's ({@code d81:/home/x.prg}) is
+ * the file itself, so that its text views work ({@code d81:/home/x.prg.__BASIC__}).
  */
 final class LocalImages implements Locator {
 
@@ -72,6 +73,11 @@ final class LocalImages implements Locator {
   public Path resolve(String path, boolean write) throws IOException {
     var s = split(path);
     var file = s.image().toRealPath();
+    if (s.inner().equals("/") && EmptyImage.formatFor(file.getFileName().toString()).isEmpty()) {
+      // a plain local file (no disk image name), e.g. d81:/home/x.prg for the text views of
+      // local programs and SEQ files: d81:/home/x.prg.__BASIC__ ("m65: Edit as BASIC text")
+      return file;
+    }
     // reopened if another program changed the file meanwhile (another worker: the reorder dialog,
     // or this worker's own last write, which costs a reread of a local file)
     if (image == null || !file.equals(imageFile) || (write && !imageWritable) || !Stamp.of(file).equals(imageStamp)) {

@@ -58,6 +58,8 @@ put() {  # put SOURCE TARGET MODE (listed for uninstall.sh)
 echo "== worker: $PLUGINS/kf6/kio"
 put "$HERE/lib/kio_m65.so" "$PLUGINS/kf6/kio/kio_m65.so" 755
 put "$HERE/lib/m65kio/libm65fs.so" "$PLUGINS/kf6/kio/m65kio/libm65fs.so" 755
+echo "== disk name and blocks free in tooltips: $PLUGINS/kf6/kfilemetadata"
+put "$HERE/lib/kfilemetadata_m65kio_cbmdisk.so" "$PLUGINS/kf6/kfilemetadata/kfilemetadata_m65kio_cbmdisk.so" 755
 
 echo "== right-click entries: $DATA/kio/servicemenus"
 put "$HERE/libexec/m65kio-open-image" "$LIBEXEC/m65kio-open-image" 755

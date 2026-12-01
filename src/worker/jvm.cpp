@@ -21,15 +21,30 @@ QString toQString(JNIEnv *env, jstring s) {
   return q;
 }
 
+// A String[] (or null: empty), each element as toQString.
+QStringList toQStringList(JNIEnv *env, jobjectArray a) {
+  QStringList list;
+  for (jsize i = 0, n = a ? env->GetArrayLength(a) : 0; i < n; i++) {
+    auto s = static_cast<jstring>(env->GetObjectArrayElement(a, i));
+    list << toQString(env, s);
+    env->DeleteLocalRef(s);
+  }
+  return list;
+}
+
 // The native methods of io.github.paw.m65kio.Callbacks.
 void JNICALL native_listEntry(JNIEnv *env, jclass, jlong ctx, jstring name, jlong size, jlong mtime,
-                              jlong created, jboolean isDir, jstring type, jstring mime) {
-  receiver(ctx)->onListEntry(toQString(env, name), size, mtime, created, isDir, toQString(env, type), toQString(env, mime));
+                              jlong created, jboolean isDir, jstring type, jstring mime,
+                              jobjectArray extras) {
+  receiver(ctx)->onListEntry(toQString(env, name), size, mtime, created, isDir, toQString(env, type), toQString(env, mime),
+                             toQStringList(env, extras));
 }
 
 void JNICALL native_statEntry(JNIEnv *env, jclass, jlong ctx, jstring name, jlong size, jlong mtime,
-                              jlong created, jboolean isDir, jstring type, jstring mime) {
-  receiver(ctx)->onStatEntry(toQString(env, name), size, mtime, created, isDir, toQString(env, type), toQString(env, mime));
+                              jlong created, jboolean isDir, jstring type, jstring mime,
+                              jobjectArray extras) {
+  receiver(ctx)->onStatEntry(toQString(env, name), size, mtime, created, isDir, toQString(env, type), toQString(env, mime),
+                             toQStringList(env, extras));
 }
 
 void JNICALL native_totalSize(JNIEnv *, jclass, jlong ctx, jlong size) { receiver(ctx)->onTotalSize(size); }
@@ -148,8 +163,8 @@ bool Jvm::start(QString *error, const QByteArray &protocol) {
     return fail("methods not found");
 
   const JNINativeMethod natives[] = {
-    {const_cast<char *>("listEntry"), const_cast<char *>("(JLjava/lang/String;JJJZLjava/lang/String;Ljava/lang/String;)V"), reinterpret_cast<void *>(native_listEntry)},
-    {const_cast<char *>("statEntry"), const_cast<char *>("(JLjava/lang/String;JJJZLjava/lang/String;Ljava/lang/String;)V"), reinterpret_cast<void *>(native_statEntry)},
+    {const_cast<char *>("listEntry"), const_cast<char *>("(JLjava/lang/String;JJJZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V"), reinterpret_cast<void *>(native_listEntry)},
+    {const_cast<char *>("statEntry"), const_cast<char *>("(JLjava/lang/String;JJJZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V"), reinterpret_cast<void *>(native_statEntry)},
     {const_cast<char *>("totalSize"), const_cast<char *>("(JJ)V"), reinterpret_cast<void *>(native_totalSize)},
     {const_cast<char *>("data"), const_cast<char *>("(J[BI)V"), reinterpret_cast<void *>(native_data)},
     {const_cast<char *>("readData"), const_cast<char *>("(J)[B"), reinterpret_cast<void *>(native_readData)},

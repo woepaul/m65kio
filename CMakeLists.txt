@@ -14,7 +14,7 @@ include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets)
-find_package(KF6 6.0 REQUIRED COMPONENTS KIO CoreAddons)
+find_package(KF6 6.0 REQUIRED COMPONENTS KIO CoreAddons FileMetaData)
 
 # jni.h: only the header (the VM comes from libm65fs.so, or libjvm.so via M65KIO_LIB, at run time)
 find_path(JNI_INCLUDE_DIR jni.h
@@ -75,6 +75,12 @@ foreach(MENU basic text)
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/m65kio-edit-${MENU}.desktop" DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 endforeach()
+
+# Disk name | ID | DOS type and blocks free of local disk images in Dolphin's tooltips and
+# Information panel (KFileMetaData extractor; images on the card: the worker)
+add_library(kfilemetadata_m65kio_cbmdisk MODULE src/worker/cbm-extractor.cpp)
+target_link_libraries(kfilemetadata_m65kio_cbmdisk PRIVATE KF6::FileMetaData)
+install(TARGETS kfilemetadata_m65kio_cbmdisk DESTINATION "${KDE_INSTALL_PLUGINDIR}/kf6/kfilemetadata")
 
 # Shorter MIME type names for disk images ("C1581 floppy image", Dolphin's Type column).
 find_package(SharedMimeInfo REQUIRED)

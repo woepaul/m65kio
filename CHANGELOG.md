@@ -11,6 +11,8 @@ to run without one.
 - **Error messages start with a capital letter**, and a C128 CP/M disk says "Not a regular CBM DOS disk (CP/M, another format, or damaged) …" instead of a broken directory chain (both from m65fs, with its next release).
 - **Directory order in disk images:** Sort By → Created shows the files in the order of the disk's directory, as `DIR` lists them. CBM DOS has no times, so the "creation time" of a file in an image is its position (1, 2, …, shown as seconds after 1 Jan 1970). On the card the times stay real.
 - **Reorder the entries of a disk image:** in an opened image, right-click the background (or a D81 subfolder), "m65: Reorder entries": a dialog with the entries in directory order; drag them to their place or move the selected ones with Ctrl+Up/Down, Ctrl+Home/End. OK writes the new order to the disk (files stay where they are) and Dolphin reloads the folder. Needs m65fs's next release (`__ENTRY_SEQUENCE__`).
+- **Disk name and blocks free in Dolphin's tooltips** for disk images on this computer (a KFileMetaData extractor, 23 KB): "Title: my games | mg | 3d", "Description: 3160 blocks free". Also in the Information panel and Baloo's search. New build dependency: `kf6-kfilemetadata-devel`.
+- **Inside an opened disk image** (on the card too) the Information panel (F11) with nothing selected shows "Disk: my games | mg | 3d" and "Blocks free: 3160" (the protocols' extra fields). Not for images in card folders: reading each while listing costs ~11 ms per image.
 
 ## 0.1.0 (2026-11-30)
 

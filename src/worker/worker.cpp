@@ -163,7 +163,7 @@ private:
   }
 
   static KIO::UDSEntry entry(const QString &name, qint64 size, qint64 mtime, qint64 created, bool isDir, const QString &type,
-                             const QString &mime) {
+                             const QString &mime, const QStringList &extras = {}) {
     KIO::UDSEntry e;
     e.reserveStrings(3);
     if (!mime.isEmpty()) {
@@ -185,18 +185,22 @@ private:
       e.fastInsert(KIO::UDSEntry::UDS_CREATION_TIME, created);
     }
     e.fastInsert(KIO::UDSEntry::UDS_ACCESS, isDir ? 0755 : 0644);
+    for (int i = 0; i < extras.size(); i++) {
+      // m65.json "ExtraNames" (Disk, Blocks free): Dolphin's tooltips and Information panel
+      e.fastInsert(KIO::UDSEntry::UDS_EXTRA + i, extras[i]);
+    }
     return e;
   }
 
   // m65kio::Receiver
   void onListEntry(const QString &name, qint64 size, qint64 mtime, qint64 created, bool isDir, const QString &type,
-                   const QString &mime) override {
-    listEntry(entry(name, size, mtime, created, isDir, type, mime));
+                   const QString &mime, const QStringList &extras) override {
+    listEntry(entry(name, size, mtime, created, isDir, type, mime, extras));
   }
 
   void onStatEntry(const QString &name, qint64 size, qint64 mtime, qint64 created, bool isDir, const QString &type,
-                   const QString &mime) override {
-    m_stat = entry(name, size, mtime, created, isDir, type, mime);
+                   const QString &mime, const QStringList &extras) override {
+    m_stat = entry(name, size, mtime, created, isDir, type, mime, extras);
   }
 
   void onTotalSize(qint64 size) override { totalSize(size); }

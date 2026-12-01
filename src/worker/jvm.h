@@ -34,11 +34,12 @@ class Receiver {
 public:
   virtual ~Receiver() = default;
   // type: the CBM file type inside disk images ("PRG", "SEQ<", "PRG*"), else empty; created: the
-  // position in the directory inside disk images (1, 2, …), else negative
+  // position in the directory inside disk images (1, 2, …), else negative; extras: the protocol's
+  // extra fields (m65.json "ExtraNames", UDS_EXTRA + i), e.g. disk name and blocks free of an image
   virtual void onListEntry(const QString &name, qint64 size, qint64 mtime, qint64 created, bool isDir, const QString &type,
-                           const QString &mime) = 0;
+                           const QString &mime, const QStringList &extras) = 0;
   virtual void onStatEntry(const QString &name, qint64 size, qint64 mtime, qint64 created, bool isDir, const QString &type,
-                           const QString &mime) = 0;
+                           const QString &mime, const QStringList &extras) = 0;
   virtual void onTotalSize(qint64 size) = 0;
   virtual void onData(const QByteArray &data) = 0;
   // The next block of a put: empty at the end; *ok false if the job was cancelled or failed.

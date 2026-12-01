@@ -53,6 +53,31 @@ final class Ops {
   }
 
   /**
+   * The extra fields of the protocols ({@code m65.json} "ExtraNames"), in this order: for the top
+   * folder of a disk image its disk name, ID and DOS type ({@code my games | mg | 3d}) and its
+   * blocks free, which Dolphin's Information panel (F11) shows for the folder it is in when
+   * nothing is selected. Not for the images in a card listing: that costs ~11 ms per image (a
+   * folder of 68: 0.13 s -> 0.90 s), too slow for big folders (user, 2026-12-01). Local images in
+   * normal folders get it from the KFileMetaData extractor ({@code cbm-extractor.cpp}).
+   */
+  static final List<String> EXTRAS = List.of("Disk", "Blocks free");
+
+  /** {@link #EXTRAS} for the top folder of a disk image (open already: costs nothing), else null. */
+  private static String[] extras(Path p, BasicFileAttributes a) {
+    if (!inImage(p) || !a.isDirectory() || p.toAbsolutePath().normalize().getNameCount() != 0) {
+      return null;
+    }
+    try {
+      var root = p.toAbsolutePath().normalize();
+      var header = Files.readAllLines(root.resolve(CbmFileSystem.HEADER));
+      long free = Files.getFileStore(root).getUnallocatedSpace() / 254;  // m65fs: blocks free * 254 bytes
+      return new String[] {String.join(" | ", header), Long.toString(free)};
+    } catch (IOException | RuntimeException e) {
+      return null;
+    }
+  }
+
+  /**
    * The MIME type of folders in disk images (the top level too), a kind of {@code
    * inode/directory} ({@code m65kio-mime.xml}): "m65: Reorder entries" is for these only.
    */
@@ -78,12 +103,12 @@ final class Ops {
       var p = resolve(view.get().file(), false);
       var a = attributes(p);
       byte[] text = show(view.get().view(), p, a);
-      sink.statEntry(name(p) + view.get().view().suffix(), text.length, mtime(a), -1, false, null, "text/plain");
+      sink.statEntry(name(p) + view.get().view().suffix(), text.length, mtime(a), -1, false, null, "text/plain", null);
       return;
     }
     var p = resolve(path, false);
     var a = attributes(p);
-    sink.statEntry(name(p), a.size(), mtime(a), position(p), a.isDirectory(), type(a), mime(p, a));
+    sink.statEntry(name(p), a.size(), mtime(a), position(p), a.isDirectory(), type(a), mime(p, a), extras(p, a));
   }
 
   /**
@@ -127,13 +152,13 @@ final class Ops {
     // "." first: the directory itself, from which KIO clients (Dolphin) learn that it is
     // writable, also when it is empty or opened directly by URL
     var self = Files.readAttributes(dir, BasicFileAttributes.class);
-    sink.listEntry(".", 0, mtime(self), -1, true, null, inImage(dir) ? CBM_DIRECTORY : null);
+    sink.listEntry(".", 0, mtime(self), -1, true, null, inImage(dir) ? CBM_DIRECTORY : null, extras(dir, self));
     long position = 0;  // in disk images the "creation time" (see position(Path))
     try (var s = Files.newDirectoryStream(dir)) {
       for (var p : s) {
         var a = attributes(p);
         sink.listEntry(p.getFileName().toString(), a.size(), mtime(a), inImage(p) ? ++position : -1, a.isDirectory(),
-            type(a), mime(p, a));
+            type(a), mime(p, a), extras(p, a));
       }
     }
   }

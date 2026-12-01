@@ -82,9 +82,10 @@ class OpsTest {
     }
   }
 
-  record Entry(String name, long size, long mtime, long created, boolean isDir, String type, String mime) {
+  record Entry(String name, long size, long mtime, long created, boolean isDir, String type, String mime,
+      List<String> extras) {
     Entry(String name, long size, long mtime, boolean isDir) {
-      this(name, size, mtime, -1, isDir, null, null);
+      this(name, size, mtime, -1, isDir, null, null, null);
     }
   }
 
@@ -120,13 +121,15 @@ class OpsTest {
     }
 
     @Override
-    public void listEntry(String name, long size, long mtime, long created, boolean isDir, String type, String mime) {
-      listed.add(new Entry(name, size, mtime, created, isDir, type, mime));
+    public void listEntry(String name, long size, long mtime, long created, boolean isDir, String type, String mime,
+        String[] extras) {
+      listed.add(new Entry(name, size, mtime, created, isDir, type, mime, extras == null ? null : List.of(extras)));
     }
 
     @Override
-    public void statEntry(String name, long size, long mtime, long created, boolean isDir, String type, String mime) {
-      stated.add(new Entry(name, size, mtime, created, isDir, type, mime));
+    public void statEntry(String name, long size, long mtime, long created, boolean isDir, String type, String mime,
+        String[] extras) {
+      stated.add(new Entry(name, size, mtime, created, isDir, type, mime, extras == null ? null : List.of(extras)));
     }
 
     @Override
@@ -326,6 +329,13 @@ class OpsTest {
     var card = new Recorder();
     ops().stat("/GAMES/disk.d81", card);
     assertEquals(-1, card.stated.getFirst().created());  // on the card: none (FAT has real times)
+    assertEquals(null, card.stated.getFirst().extras());  // not for images in card listings (too slow)
+    var top = new Recorder();
+    ops().stat("/GAMES/disk.d81:/", top);  // the image's top folder (F11 with nothing selected): disk, blocks free
+    assertEquals(List.of("new disk | 00 | 3d", "3158"), top.stated.getFirst().extras());
+    var sub = new Recorder();
+    ops().stat("/GAMES/disk.d81:/hello", sub);
+    assertEquals(null, sub.stated.getFirst().extras());
     // the order, as the reorder dialog writes it (m65fs's __ENTRY_SEQUENCE__, passed through)
     var seq = new Recorder();
     ops().get("/GAMES/disk.d81:/__ENTRY_SEQUENCE__", seq);

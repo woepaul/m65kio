@@ -23,6 +23,12 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
 - **Disk images on this computer too:** the same menu entry opens a local `.d64`, `.d71`,
   `.d81`, `.d80` or `.d82` as a folder (`d81:/home/you/game.d81`), with the same reading and
   writing, no MEGA65 needed.
+- **Disk name and blocks free:** a disk image's name, ID and DOS type and its blocks free, as
+  `DIR` shows them. On this computer in Dolphin's tooltip and Information panel when you hover
+  an image (`Title: my games | mg | 3d`, `Description: 3160 blocks free`; KDE's file metadata,
+  which also lets a search find the image by its disk name). Inside an opened image, on the card
+  too, in the Information panel (F11) with nothing selected (`Disk: …`, `Blocks free: …`). Not
+  for the images in a card folder: that would read every image while listing (~11 ms each).
 - **Disk name and ID:** right-click a disk image, "m65: Edit D81 disk name and ID" (D64 …
   likewise): a dialog with the disk name (up to 16 characters), the disk ID and the DOS type (2
   characters each), as `DIR` shows them (`new disk`, `00`, `3d`). OK renames the disk, on the
@@ -97,7 +103,7 @@ source (below).
 ## Build and install from source
 
 Build requirements: CMake, a C++ compiler, extra-cmake-modules and the KF6 KIO development
-files (Fedora: `cmake gcc-c++ extra-cmake-modules kf6-kio-devel qt6-qtbase-devel`), plus
+files (Fedora: `cmake gcc-c++ extra-cmake-modules kf6-kio-devel kf6-kfilemetadata-devel qt6-qtbase-devel`), plus
 `dosfstools` and `mtools` for the tests. GraalVM for JDK 25 is downloaded by the build script
 if `$GRAALVM_HOME` isn't set.
 

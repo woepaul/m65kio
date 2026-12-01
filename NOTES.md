@@ -407,3 +407,35 @@ reachability metadata, smoke.c), negative for none.
   as folder" opens `m65:/x.d81:` without the slash. Left: `m65:/x.d81:/` (typed, or Up from a
   D81 subfolder on the card) has no entry. Checked with a `KFileItemActions` test program that
   builds the item as Dolphin does.
+
+## Disk name and blocks free in tooltips (2026-12-01)
+
+Dolphin's tooltips and Information panel (baloo-widgets `FileMetaDataProvider`) show two kinds
+of extra data: KFileMetaData extractor output, for **local** files only
+(`filemetadataprovider.cpp`, `url.isLocalFile()`), and a protocol's **extra fields**
+(`KProtocolInfo::extraFields`, `UDS_EXTRA + i`) for any file. So:
+- **Local images:** `kfilemetadata_m65kio_cbmdisk` (`src/worker/cbm-extractor.cpp`), C++, reads
+  header and BAM by the m65fs layouts (format by size, error block allowed; D64 counts tracks
+  1-35 as a stock drive; free counts without the directory track, D71 also without 53). Name via
+  a 256-entry table generated from m65fs's `Petscii.toName` (lower/upper case set). Checked
+  against `CbmVolume.blocksFree()` on all five formats and real disks: equal.
+- Extractor properties are a fixed enum, no own labels: Title = `name | id | type`, blocks free
+  in **Description**, because KDE's defaults (`~/.config/baloofileinformationrc` `[Show]`)
+  hide Comment.
+- Installed to `<plugins>/kf6/kfilemetadata` (found through QT_PLUGIN_PATH like the worker).
+  Build dependency `kf6-kfilemetadata-devel` (user OK'd, 2026-12-01); 23 KB stripped.
+- **Extra fields:** `m65.json` declares `ExtraNames` "Disk", "Blocks free" (QString) for m65 and
+  d64 … d82, passed as a new `String[] extras` argument of `listEntry`/`statEntry` (JNI
+  `[Ljava/lang/String;`) to `UDS_EXTRA + i`. Generic: more fields later (user, 2026-12-01).
+- **Only for an image's top folder** (`Ops.extras`: its `__HEADER__` and file store, the image is
+  open already). Dolphin's tooltips and F11 panel take an item's data from the listing
+  (`informationpanel.cpp`: the hovered/selected item as is); only with nothing selected does the
+  panel stat the folder shown (`KIO::stat`), so inside an image F11 shows the disk. Disk info for
+  the images in card listings was built and dropped: first listing ~11 ms per image (below), a
+  scalability problem for big folders (user, 2026-12-01); a per-worker cache would only help
+  re-listings.
+- **Cost on the card, measured** (R6 over the LAN, `kioclient ls`, three runs each, same values):
+  `c64/d64/paw` with 68 D64s 0.13 s without the disk info, 0.90 s with; `c64/d81` with 21 D81s
+  0.12 s / 0.35 s. About 11 ms per image whatever the format (round trips: open the card file,
+  read 1-3 sectors), against 0.09 s for `m65.ls` of the 68.
+

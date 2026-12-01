@@ -1,0 +1,11 @@
+{
+    "Name" : "CbmDiskExtractor",
+    "Id"   : "io.github.woepaul.m65kio.cbmdiskextractor",
+    "MimeTypes" : {
+        "application/x-commodore-d64-disk" : { "version" : "0.0" },
+        "application/x-commodore-d71-disk" : { "version" : "0.0" },
+        "application/x-commodore-d81-disk" : { "version" : "0.0" },
+        "application/x-commodore-d80-disk" : { "version" : "0.0" },
+        "application/x-commodore-d82-disk" : { "version" : "0.0" }
+    }
+}

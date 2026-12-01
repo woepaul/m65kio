@@ -19,6 +19,8 @@ PLUGIN=$(find "$BUILD" -name kio_m65.so -path '*kf6/kio*' | head -1)
 HEADER=$(find "$BUILD" -name m65kio-header -type f -perm -u+x | head -1)
 REORDER=$(find "$BUILD" -name m65kio-reorder -type f -perm -u+x | head -1)
 [[ -n "$HEADER" && -n "$REORDER" ]] || { echo "m65kio-header/-reorder not found in $BUILD (cmake --build first)" >&2; exit 1; }
+EXTRACTOR=$(find "$BUILD" -name kfilemetadata_m65kio_cbmdisk.so | head -1)
+[[ -n "$EXTRACTOR" ]] || { echo "kfilemetadata_m65kio_cbmdisk.so not found in $BUILD (cmake --build first)" >&2; exit 1; }
 LIB=$HERE/target/native/libm65fs.so
 [[ -f "$LIB" ]] || { echo "$LIB not found (tools/build-native.sh first)" >&2; exit 1; }
 
@@ -26,9 +28,10 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE/lib/m65kio" "$STAGE/libexec" "$STAGE/share"
 install -m 755 "$PLUGIN" "$STAGE/lib/kio_m65.so"
 install -m 755 "$LIB" "$STAGE/lib/m65kio/libm65fs.so"
+install -m 755 "$EXTRACTOR" "$STAGE/lib/kfilemetadata_m65kio_cbmdisk.so"
 install -m 755 "$HEADER" "$STAGE/libexec/m65kio-header"
 install -m 755 "$REORDER" "$STAGE/libexec/m65kio-reorder"
-strip --strip-unneeded "$STAGE/lib/kio_m65.so" "$STAGE/libexec/m65kio-header" "$STAGE/libexec/m65kio-reorder" 2>/dev/null || true
+strip --strip-unneeded "$STAGE/lib/kio_m65.so" "$STAGE/lib/kfilemetadata_m65kio_cbmdisk.so" "$STAGE/libexec/m65kio-header" "$STAGE/libexec/m65kio-reorder" 2>/dev/null || true
 install -m 755 "$HERE/src/worker/m65kio-open-image" "$HERE/src/worker/m65kio-edit-as" "$STAGE/libexec/"
 install -m 644 "$HERE"/src/worker/*.desktop.in "$HERE/src/worker/m65kio-mime.xml" "$STAGE/share/"
 install -m 755 "$HERE/tools/install-templates.sh" "$STAGE/share/"

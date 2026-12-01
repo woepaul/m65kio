@@ -73,8 +73,9 @@ for f in d64 d71 d81 d80 d82; do
     "$HERE/share/m65kio-open-image.desktop.in" > "$tmp/m65kio-open-$f.desktop"
   put "$tmp/m65kio-open-$f.desktop" "$DATA/kio/servicemenus/m65kio-open-$f.desktop" 755
 done
-for m in reorder reorder-local; do
-  sed -e "s|@M65KIO_REORDER@|$LIBEXEC/m65kio-reorder|g" "$HERE/share/m65kio-$m.desktop.in" > "$tmp/m65kio-$m.desktop"
+for m in image-folder image-folder-local; do
+  sed -e "s|@M65KIO_REORDER@|$LIBEXEC/m65kio-reorder|g" -e "s|@M65KIO_HEADER@|$LIBEXEC/m65kio-header|g" \
+    "$HERE/share/m65kio-$m.desktop.in" > "$tmp/m65kio-$m.desktop"
   put "$tmp/m65kio-$m.desktop" "$DATA/kio/servicemenus/m65kio-$m.desktop" 755
 done
 for m in basic text; do

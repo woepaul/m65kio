@@ -43,7 +43,7 @@ endif()
 # opens only local archives as folders on a click, and m65kio declares none). Service menus in
 # user directories must be executable.
 install(PROGRAMS src/worker/m65kio-open-image DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
-# "m65: Edit disk name and ID": the dialog m65kio-open-image --header runs (next to it)
+# "m65: Edit disk name and ID": the dialog (m65kio-image-folder.desktop)
 add_executable(m65kio-header src/worker/header-dialog.cpp)
 target_link_libraries(m65kio-header PRIVATE KF6::KIOCore Qt6::Widgets)
 install(TARGETS m65kio-header DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
@@ -58,9 +58,11 @@ foreach(FORMAT d64 d71 d81 d80 d82)  # one entry per format, so the label names 
     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 endforeach()
 
-# Right-click "m65: Reorder entries" on folders in disk images (MIME type inode/x-cbm-directory)
+# Right-click "m65: Reorder entries" and "m65: Edit disk name and ID" inside opened disk images
+# (folders of MIME type inode/x-cbm-directory on the card, any folder in local images)
 set(M65KIO_REORDER "${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_LIBEXECDIR}/m65kio-reorder")
-foreach(MENU reorder reorder-local)
+set(M65KIO_HEADER "${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_LIBEXECDIR}/m65kio-header")
+foreach(MENU image-folder image-folder-local)
   configure_file(src/worker/m65kio-${MENU}.desktop.in m65kio-${MENU}.desktop @ONLY)
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/m65kio-${MENU}.desktop" DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)

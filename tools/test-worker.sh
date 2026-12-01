@@ -100,6 +100,14 @@ check "d81: directory order as creation time" "00:00:02 1970" "$(TZ=UTC kioclien
 printf 'sub\nhello\n' > "$TMP/order"
 $K --overwrite copy "$TMP/order" "d81:$LOCAL/disk.d81/__ENTRY_SEQUENCE__"
 check "d81: reordered" "sub hello" "$(kioclient ls "d81:$LOCAL/disk.d81" | grep -v '^\.$' | xargs)"
+# the dialogs inside an opened image (M65KIO_DRY_RUN: print what they would edit)
+DIALOGS=$(dirname "$(find "$PREFIX"/lib*/libexec "$PREFIX"/libexec -name m65kio-header -type f 2>/dev/null | head -1)")
+check "disk name dialog: in a subfolder, the image's header" "d81:$LOCAL/disk.d81/__HEADER__|my games" \
+  "$(M65KIO_DRY_RUN=1 "$DIALOGS/m65kio-header" "d81:$LOCAL/disk.d81/sub" | head -2 | paste -sd'|')"
+check "disk name dialog: an image on the card" "m65:/GAMES/DISK.D81:/__HEADER__|my games" \
+  "$(M65KIO_DRY_RUN=1 "$DIALOGS/m65kio-header" "m65:/GAMES/DISK.D81:" | head -2 | paste -sd'|')"
+check "reorder dialog: the folder's order" "d81:$LOCAL/disk.d81/__ENTRY_SEQUENCE__|sub|hello" \
+  "$(M65KIO_DRY_RUN=1 "$DIALOGS/m65kio-reorder" "d81:$LOCAL/disk.d81/" | paste -sd'|')"
 check "d81: subfolder" "hello" "$(kioclient ls "d81:$LOCAL/disk.d81/sub" | grep -v '^\.$')"
 kioclient cat "d81:$LOCAL/disk.d81/sub/hello" > "$TMP/hello.local"
 check "d81: cat" "same" "$(cmp -s "$TMP/hello.prg" "$TMP/hello.local" && echo same || echo different)"
@@ -141,10 +149,7 @@ open() { M65KIO_DOLPHIN=echo "$OPEN" "$1"; }
 check "open: image on the card" "m65:/GAMES/x.d81:" "$(open m65:/GAMES/x.d81)"
 check "open: local path" "d81:/home/u/My Disk.d81" "$(open "/home/u/My Disk.d81")"
 check "open: file URL, upper case" "d64:/home/u/My Disk.D64" "$(open "file:///home/u/My%20Disk.D64")"
-header() { M65KIO_OPEN=echo "$OPEN" --header "$1"; }
-check "header: image on the card" "m65:/GAMES/x.d81:/__HEADER__" "$(header m65:/GAMES/x.d81)"
 check "image on the card without a slash" "inode/x-cbm-directory" "$(kioclient stat m65:/GAMES/DISK.D81: | awk '$1 == "MIME_TYPE" { print $2 }')"
-check "header: local file URL" "d81:/home/u/My Disk.d81/__HEADER__" "$(header "file:///home/u/My%20Disk.d81")"
 check "order: folders in images are CBM folders" "inode/x-cbm-directory|inode/x-cbm-directory" "$(kioclient stat m65:/GAMES/DISK.D81:/ | awk '$1 == "MIME_TYPE" { print $2 }')|$(kioclient stat "d81:$LOCAL/disk.d81/sub" | awk '$1 == "MIME_TYPE" { print $2 }')"
 check "order: card folders are not" "" "$(kioclient stat m65:/GAMES | awk '$1 == "MIME_TYPE" && $2 ~ /cbm/ { print $2 }')"
 check "header: MIME type (text)" "text/plain" "$(kioclient stat m65:/GAMES/DISK.D81:/__HEADER__ | awk '$1 == "MIME_TYPE" { print $2 }')"

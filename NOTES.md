@@ -451,3 +451,16 @@ drag event, dozens a second: log spam and a round trip each). An identical line 
 (`beginOperation`/`showFailed`: not a failing stat's predecessor, not a cancel). Checked by the
 user on the R6.
 
+## Menu entries: outside and inside an image (2026-12-01)
+
+The user's rule: on the image file only "m65: Open … disk image as folder"
+(`m65kio-open-image.desktop.in`); everything about the disk inside the opened image:
+`m65kio-image-folder.desktop` (m65, `inode/x-cbm-directory`) and
+`m65kio-image-folder-local.desktop` (d64 … d82, `inode/directory`, see the trailing-slash
+finding), each with "m65: Reorder entries" and "m65: Edit disk name and ID" (renamed from
+`m65kio-reorder*.desktop`; `install.sh` removes the old ones through the previous manifest, a
+CMake install leaves them: delete by hand). Menus can't tell the top folder from a D81
+subfolder, so `m65kio-header FOLDER-URL` looks for `__HEADER__` upwards (stops at `…x.d81:` on
+the card, or where the worker refuses above a local image). `m65kio-open-image --header` is gone.
+Both dialogs print what they would edit with `M65KIO_DRY_RUN` (tests).
+

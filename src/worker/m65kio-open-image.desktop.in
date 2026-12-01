@@ -3,21 +3,15 @@ Type=Service
 MimeType=application/x-commodore-@FORMAT@-disk;
 X-KDE-Protocols=m65,file
 X-KDE-Priority=TopLevel
-Actions=openImageAsFolder;editHeader
+Actions=openImageAsFolder
 
 # Opens a disk image as a folder: on the MEGA65's card as m65:/.../x.d81:/, on this computer as
 # d81:/.../x.d81 (m65kio-open-image does the mapping; an empty local file becomes an empty image).
 # Only for this format's MIME type, on m65: and local files. CMake makes one file per format
-# (d64, d71, d81, d80, d82) from this template, so each label names its format.
+# (d64, d71, d81, d80, d82) from this template, so each label names its format. Everything else
+# about a disk (reorder, disk name) is inside the opened image (m65kio-image-folder.desktop).
 [Desktop Action openImageAsFolder]
 Name=m65: Open @FORMAT@ disk image as folder
 Icon=media-floppy
 Exec=@M65KIO_OPEN_IMAGE@ %u
-
-# The disk name, ID and DOS type as three lines in the text editor (the image's __HEADER__, not
-# listed so that select-all and copy take only the files); saving renames the disk.
-[Desktop Action editHeader]
-Name=m65: Edit @FORMAT@ disk name and ID
-Icon=document-edit
-Exec=@M65KIO_OPEN_IMAGE@ --header %u
 

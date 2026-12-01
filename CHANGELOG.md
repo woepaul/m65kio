@@ -6,6 +6,7 @@ to run without one.
 
 ## Unreleased
 
+- **All disk entries are inside the opened image now:** "m65: Edit disk name and ID" moved next to "m65: Reorder entries" (right-click the background of an image view, or a folder in it); on the image file there is only "m65: Open … disk image as folder". From a D81 subfolder the dialog edits the disk's header.
 ## 0.2.0 (2026-12-01)
 
 The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.

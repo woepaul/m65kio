@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Service
+# The entries inside an opened disk image on the card: folders in images get the MIME type
+# inode/x-cbm-directory from the worker (the m65: protocol also has the card's own folders).
+# Local images: m65kio-image-folder-local.desktop. The image file itself has only "Open … as
+# folder" (m65kio-open-image.desktop).
+MimeType=inode/x-cbm-directory;
+X-KDE-Protocols=m65
+X-KDE-Priority=TopLevel
+X-KDE-MaxNumberOfUrls=1
+Actions=reorder;editHeader
+
+[Desktop Action reorder]
+Name=m65: Reorder entries
+Icon=view-sort
+Exec=@M65KIO_REORDER@ %u
+
+# the disk's name, ID and DOS type (its __HEADER__) in a dialog; from any folder of the image
+[Desktop Action editHeader]
+Name=m65: Edit disk name and ID
+Icon=document-edit
+Exec=@M65KIO_HEADER@ %u

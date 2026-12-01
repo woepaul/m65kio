@@ -29,8 +29,8 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
   which also lets a search find the image by its disk name). Inside an opened image, on the card
   too, in the Information panel (F11) with nothing selected (`Disk: …`, `Blocks free: …`). Not
   for the images in a card folder: that would read every image while listing (~11 ms each).
-- **Disk name and ID:** right-click a disk image, "m65: Edit D81 disk name and ID" (D64 …
-  likewise): a dialog with the disk name (up to 16 characters), the disk ID and the DOS type (2
+- **Disk name and ID:** in an opened disk image, right-click the background (or a folder),
+  "m65: Edit disk name and ID": a dialog with the disk name (up to 16 characters), the disk ID and the DOS type (2
   characters each), as `DIR` shows them (`new disk`, `00`, `3d`). OK renames the disk, on the
   card and locally. Scripts can do the same with the image's hidden file `__HEADER__` (three
   lines: `kioclient cat m65:/x.d81:/__HEADER__`, and copy a file over it).

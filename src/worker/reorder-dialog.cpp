@@ -190,6 +190,10 @@ int main(int argc, char **argv) {
   while (!names.isEmpty() && names.last().isEmpty()) {
     names.removeLast();
   }
+  if (qEnvironmentVariableIsSet("M65KIO_DRY_RUN")) {  // tests: what would be edited
+    printf("%s\n%s\n", qPrintable(url.toDisplayString()), qPrintable(names.join(u'\n')));
+    return 0;
+  }
   ReorderDialog dialog(folder, url, names);
   return dialog.exec() == QDialog::Accepted ? 0 : 1;
 }

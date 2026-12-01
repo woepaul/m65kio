@@ -6,7 +6,30 @@ to run without one.
 
 ## Unreleased
 
-- **All disk entries are inside the opened image now:** "m65: Edit disk name and ID" moved next to "m65: Reorder entries" (right-click the background of an image view, or a folder in it); on the image file there is only "m65: Open … disk image as folder". From a D81 subfolder the dialog edits the disk's header.
+## 0.2.1 (2026-12-01)
+
+The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.
+
+v0.2.1 tidies the right-click menus: outside a disk image you open it, inside you work on it.
+
+### What's new
+
+- **On a disk image file there is only "m65: Open … disk image as folder".**
+- **Inside the opened image** (right-click the background, or a folder in it) are "m65: Reorder entries" and "m65: Edit disk name and ID", on the card and on your computer. From a D81 subfolder the dialog edits the disk's header.
+
+### Tested
+
+- In Dolphin with a MEGA65 R6: the entries outside and inside images, on the card and locally.
+- KDE's own menu code, as Dolphin calls it, offers the two entries inside images and only "Open" on image files, none on card folders; on every build the dialogs are checked to find the disk's header from the top folder, a D81 subfolder and an image on the card.
+
+### Getting started
+
+Download `m65kio-0.2.1-linux-amd64.tar.gz` (or `-linux-aarch64`), unpack it and run `./install.sh`; it replaces 0.2.0. Then quit Dolphin completely and start it again. More in [0.2.0](https://github.com/woepaul/m65kio/releases/tag/v0.2.0).
+
+### Known limits
+
+As for [0.2.0](https://github.com/woepaul/m65kio/releases/tag/v0.2.0).
+
 ## 0.2.0 (2026-12-01)
 
 The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.

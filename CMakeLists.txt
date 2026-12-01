@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(m65kio VERSION 0.2.0 LANGUAGES CXX)
+project(m65kio VERSION 0.2.1 LANGUAGES CXX)
 
 # The KIO worker plugin kio_m65 (C++, KF6) and the native library it loads, libm65fs.so (built by
 # tools/build-native.sh into target/native). See PLAN.md.

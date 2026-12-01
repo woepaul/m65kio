@@ -40,6 +40,11 @@ final class CardLocator implements Locator {
   /** The disk images open on the card, by their card file's identity, least recently used first. */
   private final Map<String, OpenImage> images = new LinkedHashMap<>(4, 0.75f, true);
 
+  /** The line last shown on the helper's screen in this session (an equal one is not repeated). */
+  private String shownLine;
+  /** Whether the current operation showed a line (else a failure is not this line's). */
+  private boolean shownNow;
+
   CardLocator(CardSource source) {
     this.source = source;
   }
@@ -74,7 +79,46 @@ final class CardLocator implements Locator {
         }
         session = null;
       }
+      shownLine = null;
     }
+  }
+
+  @Override
+  public void show(String command, String... args) {
+    String line = "kio: " + command + (args.length == 0 ? "" : " " + String.join(" ", args));
+    if (session == null || !session.isOpen()) {
+      return;
+    }
+    if (line.equals(shownLine)) {
+      shownNow = true;  // shown just before: a failure marks it
+      return;
+    }
+    try {
+      // a line too long for the helper's 80 columns keeps "kio: COMMAND " and the end of the paths
+      session.showOnMega65(line, Mega65FileSystem.LineKind.COMMAND, false, ("kio: " + command + " ").length());
+      shownLine = line;
+      shownNow = true;
+    } catch (IOException | RuntimeException e) {
+      // only a log line: the operation goes on
+    }
+  }
+
+  @Override
+  public void beginOperation() {
+    shownNow = false;
+  }
+
+  @Override
+  public void showFailed() {
+    if (session == null || !session.isOpen() || shownLine == null || !shownNow) {
+      return;
+    }
+    try {
+      session.showOnMega65(shownLine + " failed", Mega65FileSystem.LineKind.ERROR, true, 0);
+    } catch (IOException | RuntimeException e) {
+      // only a log line
+    }
+    shownLine = null;
   }
 
   @Override

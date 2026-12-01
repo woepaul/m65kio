@@ -439,3 +439,15 @@ of extra data: KFileMetaData extractor output, for **local** files only
   0.12 s / 0.35 s. About 11 ms per image whatever the format (round trips: open the card file,
   read 1-3 sectors), against 0.09 s for `m65.ls` of the 68.
 
+## Lines on the transfer helper's screen (2026-12-01)
+
+The m65 tools show their command line in the helper's log (`Mega65FileSystem.showOnMega65`,
+`Request.Text`: 80 columns, a long line keeps `keep` leading characters and shows its end).
+The worker does the same: `Locator.show(command, args)` after the operation's `resolve` (so the
+session has the right mode), `CardLocator` sends `kio: COMMAND ARGS` (COMMAND kind, keep = up
+to the arguments). Left out: `stat` (Dolphin stats every path element on each folder change and
+drag event, dozens a second: log spam and a round trip each). An identical line is not repeated
+(Dolphin re-lists). `Bridge.run` marks the current operation's line red + " failed" on an error
+(`beginOperation`/`showFailed`: not a failing stat's predecessor, not a cancel). Checked by the
+user on the R6.
+

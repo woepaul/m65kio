@@ -128,10 +128,14 @@ public final class Bridge {
 
   private static int run(long ctx, Op op) {
     try {
+      OPS.begin();
       op.run();
       return OK;
     } catch (Throwable e) {
       int code = code(e);
+      if (code != NOT_IN_IMAGE && code != CANCELLED) {
+        OPS.failed();  // its line on the MEGA65's screen in red
+      }
       if (code == CANNOT_CONNECT || code == CANNOT_READ || code == INTERNAL || code == CANCELLED) {
         OPS.release();  // the session may be broken or half-way through something: start afresh
       }

@@ -43,6 +43,16 @@ final class Ops {
     locator.release();
   }
 
+  /** The operation failed: its line on the MEGA65's screen turns red ({@link Locator#showFailed}). */
+  void failed() {
+    locator.showFailed();
+  }
+
+  /** An operation begins (see {@link Locator#beginOperation}). */
+  void begin() {
+    locator.beginOperation();
+  }
+
   /** Whether something is open (for tests). */
   boolean hasSession() {
     return locator.isOpen();
@@ -145,6 +155,7 @@ final class Ops {
 
   void listDir(String path, Sink sink) throws IOException {
     var dir = resolve(path, false);
+    locator.show("listDir", normalize(path));
     if (!Files.isDirectory(dir)) {
       Files.readAttributes(dir, BasicFileAttributes.class); // NoSuchFileException if missing
       throw new NotDirectoryException(path);
@@ -167,12 +178,14 @@ final class Ops {
     var view = View.of(normalize(path));
     if (view.isPresent()) {
       var p = resolve(view.get().file(), false);
+      locator.show("get", normalize(path));
       byte[] text = show(view.get().view(), p, attributes(p));
       sink.totalSize(text.length);
       sink.data(text, text.length);
       return;
     }
     var p = resolve(path, false);
+    locator.show("get", normalize(path));
     var a = Files.readAttributes(p, BasicFileAttributes.class);
     if (a.isDirectory()) {
       throw new IsDirectoryException(path);
@@ -202,12 +215,14 @@ final class Ops {
     if (view.isPresent()) {  // the edited text: converted back into the file
       byte[] text = Channels.newInputStream(new SinkChannel(sink)).readAllBytes();
       var p = resolve(view.get().file(), true);
+      locator.show("put", normalize(path));
       byte[] original = Files.readAllBytes(p);
       show(view.get().view(), p, attributes(p));  // (a file that can be shown this way)
       Files.write(p, view.get().view().store(text, original, name(p)));
       return;
     }
     var p = target(resolve(path, true));
+    locator.show("put", normalize(path));
     replaceable(p, path, overwrite);
     if (p.getFileSystem() instanceof Mega65FileSystem card) {
       card.write(p, new SinkChannel(sink), -1);
@@ -285,6 +300,7 @@ final class Ops {
     if (sameFileSystem(from, to)) {
       var dst = target(resolve(to, true));
       src = resolve(from, true);  // (the same session, now writable)
+      locator.show("copy", normalize(from), normalize(to));
       replaceable(dst, to, overwrite);
       if (overwrite) {
         Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
@@ -299,6 +315,7 @@ final class Ops {
     }
     var data = Files.readAllBytes(src);
     var dst = target(resolve(to, true));
+    locator.show("copy", normalize(from), normalize(to));
     replaceable(dst, to, overwrite);
     Files.write(dst, data);
     if (mtime >= 0 && !inImage(dst)) {
@@ -330,6 +347,7 @@ final class Ops {
 
   void mkdir(String path) throws IOException {
     var p = resolve(path, true);
+    locator.show("mkdir", normalize(path));
     if (Files.exists(p)) {
       throw new AlreadyExistsException(path, Files.isDirectory(p));
     }
@@ -339,6 +357,7 @@ final class Ops {
   /** Deletes a file, or an empty directory (KIO deletes the contents first). */
   void del(String path, boolean isFile) throws IOException {
     var p = resolve(path, true);
+    locator.show("del", normalize(path));
     var a = Files.readAttributes(p, BasicFileAttributes.class);
     if (isFile && a.isDirectory()) {
       throw new IsDirectoryException(path);
@@ -356,6 +375,7 @@ final class Ops {
     }
     var src = resolve(from, true);
     var dst = resolve(to, true);
+    locator.show("rename", normalize(from), normalize(to));
     Files.readAttributes(src, BasicFileAttributes.class); // NoSuchFileException if missing
     // (card names are case-insensitive: "a" -> "A" is the same file, not a conflict)
     if (Files.exists(dst) && !Files.isSameFile(src, dst)) {
@@ -370,6 +390,7 @@ final class Ops {
 
   void setModificationTime(String path, long mtime) throws IOException {
     var p = resolve(path, true);
+    locator.show("setModificationTime", normalize(path));
     if (!inImage(p)) { // disk images hold no times
       Files.setLastModifiedTime(p, FileTime.from(mtime, TimeUnit.SECONDS));
     }

@@ -13,6 +13,7 @@ to run without one.
 - **Reorder the entries of a disk image:** in an opened image, right-click the background (or a D81 subfolder), "m65: Reorder entries": a dialog with the entries in directory order; drag them to their place or move the selected ones with Ctrl+Up/Down, Ctrl+Home/End. OK writes the new order to the disk (files stay where they are) and Dolphin reloads the folder. Needs m65fs's next release (`__ENTRY_SEQUENCE__`).
 - **Disk name and blocks free in Dolphin's tooltips** for disk images on this computer (a KFileMetaData extractor, 23 KB): "Title: my games | mg | 3d", "Description: 3160 blocks free". Also in the Information panel and Baloo's search. New build dependency: `kf6-kfilemetadata-devel`.
 - **Inside an opened disk image** (on the card too) the Information panel (F11) with nothing selected shows "Disk: my games | mg | 3d" and "Blocks free: 3160" (the protocols' extra fields). Not for images in card folders: reading each while listing costs ~11 ms per image.
+- **The MEGA65 shows what the worker does:** a line per operation in the transfer helper's log (`kio: listDir /GAMES`, `kio: copy /a.prg /x.d81:/a`; long lines shortened to the 80 columns, keeping the command), red with " failed" when it fails, as the m65 tools do. Not for `stat` (Dolphin sends dozens a second); an identical line is not repeated.
 
 ## 0.1.0 (2026-11-30)
 

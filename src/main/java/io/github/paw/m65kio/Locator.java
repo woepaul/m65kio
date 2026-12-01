@@ -21,4 +21,16 @@ interface Locator {
 
   /** Whether something is open (for tests). */
   boolean isOpen();
+
+  /**
+   * Shows {@code kio: COMMAND ARGS} in the log on the MEGA65's transfer helper, as the m65 tools
+   * show their command lines (the card only; after the operation's {@link #resolve}).
+   */
+  default void show(String command, String... args) {}
+
+  /** Marks the line the current operation {@link #show showed} as failed (red, " failed" appended). */
+  default void showFailed() {}
+
+  /** An operation begins: {@link #showFailed} is about its line only (a stat shows none). */
+  default void beginOperation() {}
 }

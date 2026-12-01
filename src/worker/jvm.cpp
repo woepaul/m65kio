@@ -169,7 +169,7 @@ int Jvm::finish(Receiver *r, jint rc) {
   if (m_env->ExceptionCheck()) {
     m_env->ExceptionDescribe();
     m_env->ExceptionClear();
-    r->onError(INTERNAL, QStringLiteral("uncaught exception in the m65fs bridge"));
+    r->onError(INTERNAL, QStringLiteral("Uncaught exception in the m65fs bridge"));
     return INTERNAL;
   }
   return rc;

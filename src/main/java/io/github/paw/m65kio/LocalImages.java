@@ -35,7 +35,7 @@ final class LocalImages implements Locator {
         .filter(p -> p instanceof CbmFileSystemProvider && p.getScheme().equalsIgnoreCase(protocol))
         .map(p -> (CbmFileSystemProvider) p)
         .findFirst()
-        .orElseThrow(() -> new FileSystemNotFoundException("no m65fs disk image provider for " + protocol));
+        .orElseThrow(() -> new FileSystemNotFoundException("No m65fs disk image provider for " + protocol));
   }
 
   /** The image file and the path inside it. */

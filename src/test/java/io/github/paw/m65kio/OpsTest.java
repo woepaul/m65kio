@@ -353,6 +353,33 @@ class OpsTest {
     }
   }
 
+  @Test
+  void copiesBetweenImagesKeepBothOpen() throws IOException {
+    ops().put("/SRC.D64", false, -1, new Recorder());  // formatted
+    for (var n : List.of("a", "b", "c")) {
+      ops().put("/SRC.D64:/" + n, false, -1, new Recorder().send("file " + n));
+    }
+    ops().mkdir("/GAMES/disk.d81:/sub");
+    for (var n : List.of("a", "b", "c")) {  // source and target alternate, both stay open
+      ops().copy("/SRC.D64:/" + n, "/GAMES/disk.d81:/sub/" + n, false, -1);
+    }
+    ops().put("/THIRD.D81", false, -1, new Recorder());  // a card write: both written and closed
+    ops().put("/THIRD.D81:/x", false, -1, new Recorder().send("x"));
+    ops().copy("/SRC.D64:/a", "/GAMES/disk.d81:/a", false, -1);  // a third image open: the oldest goes
+    var image = new Recorder();
+    ops().get("/THIRD.D81", image);  // the image as a file: closed (written) first
+    try (var disk = CbmFileSystemProvider.newFileSystem(inMemory(image.data.toByteArray()), Map.of())) {
+      assertEquals("x", Files.readString(disk.getPath("/x")));
+    }
+    ops().release();
+    var r = new Recorder();
+    ops().listDir("/GAMES/disk.d81:/sub", r);
+    assertEquals(List.of(".", "a", "b", "c"), r.listed.stream().map(Entry::name).sorted().toList());
+    var g = new Recorder();
+    ops().get("/GAMES/disk.d81:/a", g);
+    assertEquals("file a", g.data.toString());
+  }
+
   private java.nio.channels.SeekableByteChannel inMemory(byte[] bytes) throws IOException {
     var f = tmp.resolve("copy.d81");
     Files.write(f, bytes);

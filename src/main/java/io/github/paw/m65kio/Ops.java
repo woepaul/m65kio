@@ -282,7 +282,7 @@ final class Ops {
    */
   void rename(String from, String to, boolean overwrite) throws IOException {
     if (!sameFileSystem(from, to)) {
-      throw new UnsupportedOperationException("move into or out of a disk image: copied instead");
+      throw new UnsupportedOperationException("Move into or out of a disk image: copied instead");
     }
     var src = resolve(from, true);
     var dst = resolve(to, true);

@@ -344,3 +344,15 @@ GitHub release.
   `uninstall.sh` (copied there too) works from; install.sh first uninstalls an installed version.
 - **Compatibility:** built in `fedora:latest`, so the plugin wants Qt/KF6 at least as new as
   Fedora's; libm65fs.so needs only glibc (built on Ubuntu's runner, `-march=compatibility`).
+
+## Two disk images open at once (2026-12-01)
+
+`CardLocator` kept one image open; copying between two images on the card (`Ops.copy` through
+memory) closed and reopened them for every file: read the D64 (170 KB), read the D81 (800 KB),
+on the next file write the D81 back (800 KB). Now up to `MAX_IMAGES` = 2 stay open (LRU), each
+written back once per burst. Measured on the R6 over the LAN, 20 files of 2 KB from a D64 into a
+D81 subfolder with one `kioclient copy`: 48.6 s before, 1.2 s after. Card writes still close
+all images (a write could rename or delete an image file); a read of an image file closes that
+one. So copying out of an image onto the card still reopens it per file (a read of the image,
+no write-back); not measured. Local images don't need this: `d64:` and `d81:` are different
+workers, each with its own image.

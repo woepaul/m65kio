@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -19,9 +21,10 @@ import java.util.Map;
  * between operations, until {@link #release()}: the worker releases it after a second without
  * commands, so the MEGA65's helper is free again for other clients (the m65 tools) soon, while
  * a burst of operations (Dolphin stats the whole path on every drag event, KIO copies or deletes
- * a folder file by file) shares one session. The disk image last used stays open with it: a
- * changed image is written back to the card when it is closed, so once per burst, not once per
- * file.
+ * a folder file by file) shares one session. The disk images last used (up to {@link
+ * #MAX_IMAGES}, so copying from one image into another doesn't swap them for every file) stay
+ * open with it: a changed image is written back to the card when it is closed, so once per
+ * burst, not once per file.
  */
 final class CardLocator implements Locator {
 
@@ -29,10 +32,13 @@ final class CardLocator implements Locator {
   private Mega65FileSystem session;
   private boolean writable;
 
-  /** The disk image open on the card (or null), its card file's identity, and whether writable. */
-  private CbmFileSystem image;
-  private String imageKey;
-  private boolean imageWritable;
+  /** How many disk images stay open at once: a copy's source and its target. */
+  static final int MAX_IMAGES = 2;
+
+  private record OpenImage(CbmFileSystem fs, boolean writable) {}
+
+  /** The disk images open on the card, by their card file's identity, least recently used first. */
+  private final Map<String, OpenImage> images = new LinkedHashMap<>(4, 0.75f, true);
 
   CardLocator(CardSource source) {
     this.source = source;
@@ -50,13 +56,13 @@ final class CardLocator implements Locator {
   }
 
   /**
-   * Closes the session, if one is open (the helper keeps running for the next one); a disk image
-   * open on it first, which writes its changes to the card.
+   * Closes the session, if one is open (the helper keeps running for the next one); the disk
+   * images open on it first, which writes their changes to the card.
    */
   @Override
   public void release() {
     try {
-      closeImage();
+      closeImages();
     } catch (IOException _) {
       // the image's changes could not be written; the card keeps the old image
     } finally {
@@ -76,20 +82,33 @@ final class CardLocator implements Locator {
     return session != null && session.isOpen();
   }
 
-  /** Closes the open disk image, writing its changes to the card. */
-  private void closeImage() throws IOException {
-    if (image != null) {
-      var i = image;
-      image = null;
-      imageKey = null;
-      i.close();
+  /** Closes the open disk images, writing their changes to the card (all of them, then the first failure). */
+  private void closeImages() throws IOException {
+    IOException failure = null;
+    for (var key : new ArrayList<>(images.keySet())) {
+      try {
+        closeImage(key);
+      } catch (IOException e) {
+        failure = failure == null ? e : failure;
+      }
+    }
+    if (failure != null) {
+      throw failure;
+    }
+  }
+
+  /** Closes one open disk image, writing its changes to the card. */
+  private void closeImage(String key) throws IOException {
+    var i = images.remove(key);
+    if (i != null) {
+      i.fs().close();
     }
   }
 
   /**
-   * On the card, or inside a disk image on the card (opened, or reused if it is the one open). A
-   * card operation that could see or change the open image as a file (any write, or a read of
-   * the image file itself) closes it first, so its changes are on the card.
+   * On the card, or inside a disk image on the card (opened, or reused if it is open). A card
+   * operation that could see or change an open image as a file (any write closes all, a read of
+   * the image file itself that one) closes it first, so its changes are on the card.
    */
   @Override
   public Path resolve(String path, boolean write) throws IOException {
@@ -97,37 +116,38 @@ final class CardLocator implements Locator {
     var inImage = ImagePath.of(path);
     if (inImage.isEmpty()) {
       var p = card.getPath(path);
-      if (image != null && (write || isImageFile(p))) {
-        closeImage();
+      if (write) {
+        closeImages();
+      } else if (!images.isEmpty() && Files.exists(p)) {
+        closeImage(key(p));  // (if it is one)
       }
       return p;
     }
     var file = card.getPath(inImage.get().image());
     var key = key(file);
-    if (image == null || !key.equals(imageKey) || (write && !imageWritable)) {
-      closeImage();
+    var open = images.get(key);  // (now the most recently used)
+    if (open == null || (write && !open.writable())) {
+      closeImage(key);
+      while (images.size() >= MAX_IMAGES) {
+        closeImage(images.keySet().iterator().next());
+      }
       var channel = write ? Files.newByteChannel(file, StandardOpenOption.READ, StandardOpenOption.WRITE)
           : Files.newByteChannel(file, StandardOpenOption.READ);
       try {
-        image = CbmFileSystemProvider.newFileSystem(channel, Map.of("readOnly", !write));
+        open = new OpenImage(CbmFileSystemProvider.newFileSystem(channel, Map.of("readOnly", !write)), write);
       } catch (IOException | RuntimeException e) {
         channel.close();
         throw e;
       }
-      imageKey = key;
-      imageWritable = write;
+      images.put(key, open);
     }
-    return image.getPath(inImage.get().innerPath());
+    return open.fs().getPath(inImage.get().innerPath());
   }
 
   /** The card ({@code ""}) or the image (its path, lower case: card names are case-insensitive). */
   @Override
   public String fileSystemKey(String path) {
     return ImagePath.of(path).map(i -> i.image().toLowerCase(Locale.ROOT)).orElse("");
-  }
-
-  private boolean isImageFile(Path cardPath) throws IOException {
-    return Files.exists(cardPath) && key(cardPath).equals(imageKey);
   }
 
   /** A card file's identity: its path as stored (names on the card are case-insensitive). */

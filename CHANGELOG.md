@@ -6,9 +6,30 @@ to run without one.
 
 ## Unreleased
 
-- **"Edit as PETSCII text" reads ASCII-converted files as text:** capitals at $61-$7A (as in the card's `TYPEME`) show as capitals, not `{$71}uick`; saving keeps the file's own forms (m65fs 0.5.4).
-- "m65: Edit as BASIC text" and "m65: Edit as PETSCII text" also for `*.prg` and `*.seq` files on
-  this computer, outside disk images.
+## 0.2.2 (2026-12-01)
+
+The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.
+
+v0.2.2 makes text editing work on more files: PETSCII text converted from ASCII, and programs and texts on your computer.
+
+### What's new
+
+- **"Edit as PETSCII text" reads ASCII-converted files as text:** capitals at $61-$7A (as in the card's `TYPEME`) show as capitals instead of `{$71}uick`. Saving keeps the file's own byte forms, so an unchanged text saves exactly as it was.
+- **"Edit as BASIC text" and "Edit as PETSCII text" for files on your computer:** `*.prg` and `*.seq` files outside disk images get the same right-click entries.
+- Built on [m65fs](https://github.com/woepaul/m65fs) 0.5.4.
+
+### Tested
+
+- In Dolphin and Kate with a MEGA65 R6: the card's `TYPEME` edited as PETSCII text.
+- On every build: tests for converted and usual texts, local files' text views, and the end-to-end checks with `kioclient`; the release archives installed and checked as a normal user.
+
+### Getting started
+
+Download `m65kio-0.2.2-linux-amd64.tar.gz` (or `-linux-aarch64`), unpack it and run `./install.sh`; it replaces 0.2.x. Then quit Dolphin completely and start it again. More in [0.2.0](https://github.com/woepaul/m65kio/releases/tag/v0.2.0).
+
+### Known limits
+
+As for [0.2.0](https://github.com/woepaul/m65kio/releases/tag/v0.2.0).
 
 ## 0.2.1 (2026-12-01)
 

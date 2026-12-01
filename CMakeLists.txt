@@ -47,10 +47,22 @@ install(PROGRAMS src/worker/m65kio-open-image DESTINATION "${KDE_INSTALL_LIBEXEC
 add_executable(m65kio-header src/worker/header-dialog.cpp)
 target_link_libraries(m65kio-header PRIVATE KF6::KIOCore Qt6::Widgets)
 install(TARGETS m65kio-header DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
+# "m65: Reorder entries": the dialog (m65kio-reorder.desktop)
+add_executable(m65kio-reorder src/worker/reorder-dialog.cpp)
+target_link_libraries(m65kio-reorder PRIVATE KF6::KIOCore Qt6::Widgets)
+install(TARGETS m65kio-reorder DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
 set(M65KIO_OPEN_IMAGE "${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_LIBEXECDIR}/m65kio-open-image")
 foreach(FORMAT d64 d71 d81 d80 d82)  # one entry per format, so the label names it
   configure_file(src/worker/m65kio-open-image.desktop.in m65kio-open-${FORMAT}.desktop @ONLY)
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/m65kio-open-${FORMAT}.desktop" DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+endforeach()
+
+# Right-click "m65: Reorder entries" on folders in disk images (MIME type inode/x-cbm-directory)
+set(M65KIO_REORDER "${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_LIBEXECDIR}/m65kio-reorder")
+foreach(MENU reorder reorder-local)
+  configure_file(src/worker/m65kio-${MENU}.desktop.in m65kio-${MENU}.desktop @ONLY)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/m65kio-${MENU}.desktop" DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 endforeach()
 

@@ -31,6 +31,12 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
 - **Directory order:** in a disk image, View → Sort By → Created lists the files as `DIR` does,
   in the order of the disk's directory. (CBM DOS has no times; the "creation time" of a file in
   an image is its position, 1, 2, …, shown as seconds after 1 Jan 1970.)
+- **Reorder a disk's directory:** in an opened disk image, right-click the background (or a D81
+  subfolder), "m65: Reorder entries". Drag the entries to their place, or move
+  the selected ones with Ctrl+Up / Ctrl+Down (Ctrl+Home / Ctrl+End: to the top / bottom). OK
+  writes the new order to the disk, as a directory editor does; the files stay where they are,
+  and Dolphin shows the new order (Sort By → Created). Scripts: the hidden file
+  `__ENTRY_SEQUENCE__` in every folder of an image, the names one per line.
 - **BASIC programs as text:** right-click a BASIC program, "m65: Edit as BASIC text", and it
   opens in your text editor as a listing (`10 PRINT "HELLO"`, keywords in capitals, `{clr}`-style
   names for control codes, as `m65.cat -b`). Save, and the text is tokenized back into the

@@ -28,6 +28,14 @@ final class LocalImages implements Locator {
   private CbmFileSystem image;
   private Path imageFile;
   private boolean imageWritable;
+  /** The image file's time and size when opened or last written here: another changed it if they differ. */
+  private Stamp imageStamp;
+
+  private record Stamp(java.nio.file.attribute.FileTime time, long size) {
+    static Stamp of(Path file) throws IOException {
+      return new Stamp(Files.getLastModifiedTime(file), Files.size(file));
+    }
+  }
 
   /** @param protocol the KIO protocol, the scheme of m65fs's provider ({@code d81} ...) */
   LocalImages(String protocol) {
@@ -64,7 +72,9 @@ final class LocalImages implements Locator {
   public Path resolve(String path, boolean write) throws IOException {
     var s = split(path);
     var file = s.image().toRealPath();
-    if (image == null || !file.equals(imageFile) || (write && !imageWritable)) {
+    // reopened if another program changed the file meanwhile (another worker: the reorder dialog,
+    // or this worker's own last write, which costs a reread of a local file)
+    if (image == null || !file.equals(imageFile) || (write && !imageWritable) || !Stamp.of(file).equals(imageStamp)) {
       release();
       formatIfEmpty(file);
       try {
@@ -74,6 +84,7 @@ final class LocalImages implements Locator {
       }
       imageFile = file;
       imageWritable = write;
+      imageStamp = Stamp.of(file);
     }
     return image.getPath(s.inner());
   }

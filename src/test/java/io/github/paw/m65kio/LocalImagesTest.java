@@ -158,6 +158,22 @@ class LocalImagesTest {
   }
 
   @Test
+  void anotherProgramsChangeIsSeen() throws IOException {
+    ops.put(base + "/a", false, -1, new OpsTest.Recorder().send("a"));
+    ops.put(base + "/b", false, -1, new OpsTest.Recorder().send("b"));
+    assertEquals(List.of(".", "a", "b"), inOrder(base));  // the image open in this worker
+    var other = new Ops(new LocalImages("d81"));  // another worker (the reorder dialog's)
+    other.put(base + "/__ENTRY_SEQUENCE__", true, -1, new OpsTest.Recorder().send("b\na\n"));
+    assertEquals(List.of(".", "b", "a"), inOrder(base));
+  }
+
+  private List<String> inOrder(String dir) throws IOException {
+    var r = new OpsTest.Recorder();
+    ops.listDir(dir, r);
+    return r.listed.stream().map(OpsTest.Entry::name).toList();
+  }
+
+  @Test
   void emptyFileBecomesAnImage() throws IOException {
     var empty = tmp.resolve("games/new.d64");
     Files.createFile(empty);

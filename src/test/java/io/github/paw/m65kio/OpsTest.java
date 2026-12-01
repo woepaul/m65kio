@@ -326,6 +326,14 @@ class OpsTest {
     var card = new Recorder();
     ops().stat("/GAMES/disk.d81", card);
     assertEquals(-1, card.stated.getFirst().created());  // on the card: none (FAT has real times)
+    // the order, as the reorder dialog writes it (m65fs's __ENTRY_SEQUENCE__, passed through)
+    var seq = new Recorder();
+    ops().get("/GAMES/disk.d81:/__ENTRY_SEQUENCE__", seq);
+    assertEquals("hello\nnotes\n", seq.data.toString());
+    ops().put("/GAMES/disk.d81:/__ENTRY_SEQUENCE__", true, -1, new Recorder().send("notes\nhello\n"));
+    var r3 = new Recorder();
+    ops().listDir("/GAMES/disk.d81:/", r3);
+    assertEquals(List.of(". -1", "notes 1", "hello 2"), r3.listed.stream().map(e -> e.name() + " " + e.created()).toList());
     var g = new Recorder();
     ops().get("/GAMES/disk.d81:/hello", g);
     assertEquals("10 PRINT", g.data.toString());

@@ -63,12 +63,17 @@ echo "== right-click entries: $DATA/kio/servicemenus"
 put "$HERE/libexec/m65kio-open-image" "$LIBEXEC/m65kio-open-image" 755
 put "$HERE/libexec/m65kio-edit-as" "$LIBEXEC/m65kio-edit-as" 755
 put "$HERE/libexec/m65kio-header" "$LIBEXEC/m65kio-header" 755
+put "$HERE/libexec/m65kio-reorder" "$LIBEXEC/m65kio-reorder" 755
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 for f in d64 d71 d81 d80 d82; do
   sed -e "s|@FORMAT@|$f|g" -e "s|@M65KIO_OPEN_IMAGE@|$LIBEXEC/m65kio-open-image|g" \
     "$HERE/share/m65kio-open-image.desktop.in" > "$tmp/m65kio-open-$f.desktop"
   put "$tmp/m65kio-open-$f.desktop" "$DATA/kio/servicemenus/m65kio-open-$f.desktop" 755
+done
+for m in reorder reorder-local; do
+  sed -e "s|@M65KIO_REORDER@|$LIBEXEC/m65kio-reorder|g" "$HERE/share/m65kio-$m.desktop.in" > "$tmp/m65kio-$m.desktop"
+  put "$tmp/m65kio-$m.desktop" "$DATA/kio/servicemenus/m65kio-$m.desktop" 755
 done
 for m in basic text; do
   sed -e "s|@M65KIO_EDIT_AS@|$LIBEXEC/m65kio-edit-as|g" \

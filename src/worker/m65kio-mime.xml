@@ -23,6 +23,14 @@
     <comment>C8250 floppy image</comment>
     <glob pattern="*.d82"/>
   </mime-type>
+  <!-- Folders in disk images (the top level and D81 subfolders): the m65kio worker gives them
+       this type, a kind of folder, so that "m65: Reorder entries" shows there only (the m65:
+       protocol also has the card's folders, which a service menu can't otherwise tell apart). -->
+  <mime-type type="inode/x-cbm-directory">
+    <comment>CBM folder</comment>
+    <sub-class-of type="inode/directory"/>
+    <generic-icon name="folder"/>
+  </mime-type>
   <!-- BASIC programs: the m65kio worker gives programs in disk images this type when they are
        BASIC (by content); *.prg files elsewhere get "CBM program" by name. Both get the
        right-click entry "m65: Edit as BASIC text". -->

@@ -20,3 +20,4 @@ Exec=@M65KIO_OPEN_IMAGE@ %u
 Name=m65: Edit @FORMAT@ disk name and ID
 Icon=document-edit
 Exec=@M65KIO_OPEN_IMAGE@ --header %u
+

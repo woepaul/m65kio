@@ -366,8 +366,44 @@ directory order; `Ops.position` for a stat), so Sort By → Created is the `DIR`
 (shown as 1970), which a later reorder dialog can rewrite. Modified stays real (KIO copies it).
 New `created` argument of `listEntry`/`statEntry` (Sink, Callbacks, JNI signature `JJJZ`,
 reachability metadata, smoke.c), negative for none.
-- **Planned: reordering** with a dialog and a hidden `__ENTRY_SEQUENCE__` (the names in order,
-  like `__HEADER__`). When the dialog closes after a save it must refresh the folder in Dolphin
-  like F5 (user, 2026-12-01): `KDirNotify::emitFilesAdded(folderUrl)` (KIOCore,
-  `<KDirNotify>`), and the new positions re-sort it.
-
+- **Reordering** (2026-12-01): m65fs's `__ENTRY_SEQUENCE__` in every directory of an image
+  (not listed; `CbmFileSystem.SequenceNode`, a `PseudoNode` like the header): the names one per
+  line; writing a permutation calls `CbmVolume.reorder`, which refills the directory's slots
+  (bytes 2-31 moved, chain/BAM/files untouched; scratched slots kept after the entries for
+  unscratch tools; duplicate names matched in order). `Ops.isPseudo` passes both pseudo-files
+  through (no CBM name derived, `text/plain`).
+- **The dialog** `m65kio-reorder FOLDER-URL` (`src/worker/reorder-dialog.cpp`, 44 KB stripped): a
+  `QListWidget` in `InternalMove` mode, `ExtendedSelection`; Ctrl+Up/Down move the selection a
+  row (as a block, gaps kept), Ctrl+Home/End gather it at the top/bottom (window shortcuts, so
+  they work while the list has the focus); buttons for the same. OK: `KIO::storedPut` of the
+  names, then `KDirNotify::emitFilesAdded(folder)` so Dolphin reloads it like F5 (user,
+  2026-12-01). Errors (a name changed meanwhile) show in the dialog.
+- **Menu entry** "m65: Reorder entries" (`m65kio-reorder.desktop`) only on folders in images
+  (their top level too, i.e. the background of an image view), on the card and local: the
+  worker gives those folders (and the listing's ".") the MIME type `inode/x-cbm-directory`, a
+  `sub-class-of` `inode/directory` (`m65kio-mime.xml`), and the menu asks for it. The m65:
+  protocol also has the card's folders, which a service menu can't tell apart otherwise. (First
+  try, on the image file, was wrong: the user wants it inside the image view.)
+- **Refresh:** the dialog gets the folder URL as Dolphin has it (`%u`) and announces exactly that.
+  Deriving it from `…x.d81:/__ENTRY_SEQUENCE__` (RemoveFilename + StripTrailingSlash →
+  `m65:/GAMES/x.d81:`) refreshed the folder holding the image instead.
+- **Refresh, the real cause** (found with a small `KCoreDirLister` program, as Dolphin lists):
+  the lister did re-list after `emitFilesAdded`, but Dolphin's worker still had the local image
+  open and listed its old copy (same entry mtimes, so no `refreshItems`). `LocalImages` now
+  reopens an image whose file time or size changed since it opened it. On the card the dialog's
+  worker wrote the image back only at release (a second later), with the MEGA65 session still
+  held: `Ops.put` of a pseudo-file now releases right away, before the dialog announces.
+- **Duplicate names** (e.g. two `────────────────` separator entries in demo directories): KIO
+  addresses entries by name, so Dolphin shows only one of them; the dialog shows both, which is
+  why the orders seemed to differ.
+- **Missing menu entry, the real cause** (Dolphin source, `dolphincontextmenu.cpp`
+  `baseFileItem()`): for a background right-click Dolphin uses the lister's root item only if
+  `rootItem.url() == view url`, strictly. The lister keeps folder URLs without a trailing slash,
+  Dolphin's view URL is kept as opened; with a slash Dolphin makes a bare `KFileItem(url)`, typed
+  by guess (`inode/directory` for a trailing slash, the disk image type for `…x.d64`,
+  `octet-stream` for `…x.d81:`). Workarounds: local images get the entry by `inode/directory`
+  (`m65kio-reorder-local.desktop`, protocols d64 … d82, where every folder is in an image);
+  the card keeps `inode/x-cbm-directory` (`m65kio-reorder.desktop`, m65 only) and "Open disk image
+  as folder" opens `m65:/x.d81:` without the slash. Left: `m65:/x.d81:/` (typed, or Up from a
+  D81 subfolder on the card) has no entry. Checked with a `KFileItemActions` test program that
+  builds the item as Dolphin does.

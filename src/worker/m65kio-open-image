@@ -1,27 +1,31 @@
 #!/bin/sh
 # "m65: Open disk image as folder" (m65kio-open-image.desktop): opens a disk image as a folder
 # in Dolphin.
-#   m65:/GAMES/x.d81           -> m65:/GAMES/x.d81:/   (on the MEGA65's card)
+#   m65:/GAMES/x.d81           -> m65:/GAMES/x.d81:    (on the MEGA65's card; no slash at the end:
+#                                 Dolphin's menus for the folder need the URL as KIO's lister keeps it)
 #   /home/you/x.d81, file://…  -> d81:/home/you/x.d81  (on this computer; d64: … d82: likewise)
 # "m65: Edit disk name and ID": with --header, runs the dialog m65kio-header (next to this
 # script) on the image's (unlisted) __HEADER__ (disk name, ID, DOS type) instead:
 # m65:/GAMES/x.d81:/__HEADER__, d81:/…/x.d81/__HEADER__.
 # M65KIO_DOLPHIN, M65KIO_OPEN: the programs to run instead of dolphin and m65kio-header (tests).
 dolphin=${M65KIO_DOLPHIN:-dolphin}
-header=
-if [ "$1" = --header ]; then header=1; shift; fi
+pseudo=
+dialog=
+case $1 in
+  --header) pseudo=__HEADER__ dialog=m65kio-header; shift ;;
+esac
 url=$1
 show() {  # show FOLDER-URL
-  if [ -n "$header" ]; then
-    case $1 in */) set -- "$1__HEADER__" ;; *) set -- "$1/__HEADER__" ;; esac
+  if [ -n "$pseudo" ]; then
+    case $1 in */) set -- "$1$pseudo" ;; *) set -- "$1/$pseudo" ;; esac
     if [ -n "$M65KIO_OPEN" ]; then exec $M65KIO_OPEN "$1"; fi
-    exec "$(dirname "$0")/m65kio-header" "$1"
+    exec "$(dirname "$0")/$dialog" "$1"
   fi
   exec "$dolphin" "$1"
 }
 case $url in
   m65:*)
-    show "$url:/" ;;
+    show "$url:" ;;
   file://*)
     path=${url#file://}
     path=${path#localhost}

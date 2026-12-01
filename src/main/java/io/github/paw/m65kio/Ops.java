@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -51,8 +52,24 @@ final class Ops {
     return locator.resolve(normalize(path), write);
   }
 
+  /**
+   * The MIME type of folders in disk images (the top level too), a kind of {@code
+   * inode/directory} ({@code m65kio-mime.xml}): "m65: Reorder entries" is for these only.
+   */
+  static final String CBM_DIRECTORY = "inode/x-cbm-directory";
+
   private static boolean inImage(Path p) {
     return p.getFileSystem() instanceof CbmFileSystem;
+  }
+
+  /**
+   * m65fs's text files in disk images that aren't files of the disk (not listed): {@code
+   * /__HEADER__} (disk name, ID, DOS type) and {@code DIR/__ENTRY_SEQUENCE__} (the order of the
+   * entries), which the dialogs read and write.
+   */
+  private static boolean isPseudo(Path p) {
+    return inImage(p) && p.getFileName() != null
+        && List.of(CbmFileSystem.HEADER, CbmFileSystem.ENTRY_SEQUENCE).contains(p.getFileName().toString());
   }
 
   void stat(String path, Sink sink) throws IOException {
@@ -110,7 +127,7 @@ final class Ops {
     // "." first: the directory itself, from which KIO clients (Dolphin) learn that it is
     // writable, also when it is empty or opened directly by URL
     var self = Files.readAttributes(dir, BasicFileAttributes.class);
-    sink.listEntry(".", 0, mtime(self), -1, true, null, null);
+    sink.listEntry(".", 0, mtime(self), -1, true, null, inImage(dir) ? CBM_DIRECTORY : null);
     long position = 0;  // in disk images the "creation time" (see position(Path))
     try (var s = Files.newDirectoryStream(dir)) {
       for (var p : s) {
@@ -176,6 +193,11 @@ final class Ops {
       // disk images hold no times
       try (var out = Files.newOutputStream(p)) {
         Channels.newInputStream(new SinkChannel(sink)).transferTo(out);
+      }
+      if (isPseudo(p)) {
+        // the dialogs' saves: the image written (to the card) and the session free now, so that the
+        // KIO clients the dialog then tells (Dolphin) list the change, not the old image
+        locator.release();
       }
     }
   }
@@ -266,10 +288,10 @@ final class Ops {
 
   /**
    * In a disk image: the derived CBM name for a file of another system ({@code game.prg} ->
-   * {@code game}); {@code __HEADER__} (disk name, ID, DOS type) stays itself.
+   * {@code game}); {@code __HEADER__} and {@code __ENTRY_SEQUENCE__} stay themselves.
    */
   private static Path target(Path p) {
-    if (inImage(p) && p.getFileName() != null && !p.getFileName().toString().equals(CbmFileSystem.HEADER)) {
+    if (inImage(p) && p.getFileName() != null && !isPseudo(p)) {
       return p.resolveSibling(((CbmFileSystem) p.getFileSystem()).deriveName(p.getFileName().toString()).name());
     }
     return p;
@@ -336,14 +358,17 @@ final class Ops {
 
   /**
    * The MIME type of a BASIC program ({@link BasicView#MIME}) or SEQ file ({@link View.Text#MIME})
-   * in a disk image, for the right-click entries; text/plain for the (unlisted) {@code __HEADER__},
-   * which "m65: Edit disk name and ID" opens in the text editor; else null (KIO goes by the name). The image is in memory once listed (its sizes need
+   * in a disk image, for the right-click entries; text/plain for {@link #isPseudo m65fs's text
+   * files}; else null (KIO goes by the name). The image is in memory once listed (its sizes need
    * every sector), so looking at the programs costs nothing more. On the card it would cost a
    * read per file: {@code *.prg} files there get the entry by their extension.
    */
   private static String mime(Path p, BasicFileAttributes a) throws IOException {
-    if (inImage(p) && p.getFileName() != null && p.getFileName().toString().equals(CbmFileSystem.HEADER)) {
+    if (isPseudo(p)) {
       return "text/plain";
+    }
+    if (inImage(p) && a.isDirectory()) {
+      return CBM_DIRECTORY;
     }
     if (a instanceof CbmFileAttributes c && c.fileType() == FileType.SEQ && !c.isDirectory()) {
       return View.Text.MIME;

@@ -97,6 +97,9 @@ $K --overwrite copy "$TMP/header" "d81:$LOCAL/disk.d81/__HEADER__"
 check "d81: header written (local image)" "my games|mg|3d" "$(kioclient cat "d81:$LOCAL/disk.d81/__HEADER__" | paste -sd'|')"
 check "d81: CBM file type shown" "PRG" "$(kioclient stat "d81:$LOCAL/disk.d81/hello" | awk '$1 == "DISPLAY_TYPE" { print $2 }')"
 check "d81: directory order as creation time" "00:00:02 1970" "$(TZ=UTC kioclient stat "d81:$LOCAL/disk.d81/sub" | awk '$1 == "CREATION_TIME" { print $5, $6 }')"
+printf 'sub\nhello\n' > "$TMP/order"
+$K --overwrite copy "$TMP/order" "d81:$LOCAL/disk.d81/__ENTRY_SEQUENCE__"
+check "d81: reordered" "sub hello" "$(kioclient ls "d81:$LOCAL/disk.d81" | grep -v '^\.$' | xargs)"
 check "d81: subfolder" "hello" "$(kioclient ls "d81:$LOCAL/disk.d81/sub" | grep -v '^\.$')"
 kioclient cat "d81:$LOCAL/disk.d81/sub/hello" > "$TMP/hello.local"
 check "d81: cat" "same" "$(cmp -s "$TMP/hello.prg" "$TMP/hello.local" && echo same || echo different)"
@@ -135,12 +138,15 @@ check "text: upper case set" "ye" "$(kioclient cat m65:/GAMES/DISK.D81:/notes.__
 # the menu entry's helper: which URL Dolphin is started with
 OPEN=$((find "$PREFIX"/lib*/libexec "$PREFIX"/libexec -name m65kio-open-image -type f 2>/dev/null || true) | head -1)
 open() { M65KIO_DOLPHIN=echo "$OPEN" "$1"; }
-check "open: image on the card" "m65:/GAMES/x.d81:/" "$(open m65:/GAMES/x.d81)"
+check "open: image on the card" "m65:/GAMES/x.d81:" "$(open m65:/GAMES/x.d81)"
 check "open: local path" "d81:/home/u/My Disk.d81" "$(open "/home/u/My Disk.d81")"
 check "open: file URL, upper case" "d64:/home/u/My Disk.D64" "$(open "file:///home/u/My%20Disk.D64")"
 header() { M65KIO_OPEN=echo "$OPEN" --header "$1"; }
 check "header: image on the card" "m65:/GAMES/x.d81:/__HEADER__" "$(header m65:/GAMES/x.d81)"
+check "image on the card without a slash" "inode/x-cbm-directory" "$(kioclient stat m65:/GAMES/DISK.D81: | awk '$1 == "MIME_TYPE" { print $2 }')"
 check "header: local file URL" "d81:/home/u/My Disk.d81/__HEADER__" "$(header "file:///home/u/My%20Disk.d81")"
+check "order: folders in images are CBM folders" "inode/x-cbm-directory|inode/x-cbm-directory" "$(kioclient stat m65:/GAMES/DISK.D81:/ | awk '$1 == "MIME_TYPE" { print $2 }')|$(kioclient stat "d81:$LOCAL/disk.d81/sub" | awk '$1 == "MIME_TYPE" { print $2 }')"
+check "order: card folders are not" "" "$(kioclient stat m65:/GAMES | awk '$1 == "MIME_TYPE" && $2 ~ /cbm/ { print $2 }')"
 check "header: MIME type (text)" "text/plain" "$(kioclient stat m65:/GAMES/DISK.D81:/__HEADER__ | awk '$1 == "MIME_TYPE" { print $2 }')"
 check "image still clean (fsck)" "ok" "$(fsck.fat -n "$IMG" >/dev/null 2>&1 && echo ok || fsck.fat -n "$IMG" 2>&1 | tail -3)"
 

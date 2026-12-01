@@ -6,15 +6,55 @@ to run without one.
 
 ## Unreleased
 
-- **Built against m65fs 0.5.0.**
-- **Disk name and ID** are edited from the context menu now: right-click a disk image, "m65: Edit D81 disk name and ID": a dialog with the disk name, ID and DOS type, checked as you type (name up to 16 characters, ID and DOS type 2); OK renames the disk. `__HEADER__` is no longer listed inside images, so select-all and copy take only the files.
-- **Copying from one disk image into another on the card is fast:** both images stay open instead of being swapped for every file (20 small files from a D64 into a D81: 48.6 s before, 1.2 s now).
-- **Error messages start with a capital letter**, and a C128 CP/M disk says "Not a regular CBM DOS disk (CP/M, another format, or damaged) …" instead of a broken directory chain (both from m65fs 0.5.0).
-- **Directory order in disk images:** Sort By → Created shows the files in the order of the disk's directory, as `DIR` lists them. CBM DOS has no times, so the "creation time" of a file in an image is its position (1, 2, …, shown as seconds after 1 Jan 1970). On the card the times stay real.
-- **Reorder the entries of a disk image:** in an opened image, right-click the background (or a D81 subfolder), "m65: Reorder entries": a dialog with the entries in directory order; drag them to their place or move the selected ones with Ctrl+Up/Down, Ctrl+Home/End. OK writes the new order to the disk (files stay where they are) and Dolphin reloads the folder. Uses m65fs 0.5.0 (`__ENTRY_SEQUENCE__`).
-- **Disk name and blocks free in Dolphin's tooltips** for disk images on this computer (a KFileMetaData extractor, 23 KB): "Title: my games | mg | 3d", "Description: 3160 blocks free". Also in the Information panel and Baloo's search. New build dependency: `kf6-kfilemetadata-devel`.
-- **Inside an opened disk image** (on the card too) the Information panel (F11) with nothing selected shows "Disk: my games | mg | 3d" and "Blocks free: 3160" (the protocols' extra fields). Not for images in card folders: reading each while listing costs ~11 ms per image.
-- **The MEGA65 shows what the worker does:** a line per operation in the transfer helper's log (`kio: listDir /GAMES`, `kio: copy /a.prg /x.d81:/a`; long lines shortened to the 80 columns, keeping the command), red with " failed" when it fails, as the m65 tools do. Not for `stat` (Dolphin sends dozens a second); an identical line is not repeated.
+## 0.2.0 (2026-12-01)
+
+The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.
+
+v0.2.0 is about disk images: put a disk's directory in any order with drag and drop, see it in that order, rename a disk in a small dialog, and see disk names and blocks free in Dolphin. Copying from one image into another on the card is 40 times faster, and the MEGA65 now shows what the worker is doing. Built on [m65fs](https://github.com/woepaul/m65fs) 0.5.0.
+
+### What's new
+
+**Disk images**
+- **Reorder a disk's directory:** in an opened image, right-click the background (or a D81 subfolder) → "m65: Reorder entries". Drag the entries to their place, or move the selected ones with Ctrl+Up/Down, Ctrl+Home/End. OK writes the new order to the disk, as a directory editor does (the files stay where they are), and Dolphin reloads the folder.
+- **See the directory order:** View → Sort By → **Created** lists the files of an image as `DIR` does. CBM DOS has no times, so the "creation time" of a file in an image is its position (shown as seconds after 1 Jan 1970). On the card the times stay real.
+- **Rename a disk in a dialog:** right-click a disk image → "m65: Edit D81 disk name and ID": disk name, ID and DOS type, checked as you type. `__HEADER__` is no longer listed inside images, so select-all and copy take only the files (scripts can still read and write it).
+- **Disk name and blocks free:** hover a disk image on your computer and Dolphin's tooltip shows "Title: my games | mg | 3d" and "Description: 3160 blocks free" (also in the Information panel, and Baloo's search finds images by disk name). Inside an opened image, on the card too, the Information panel (F11) with nothing selected shows "Disk: …" and "Blocks free: …".
+- **Copying from one image into another on the card is fast:** both stay open instead of being swapped for every file. 20 small files from a D64 into a D81: 48.6 s before, 1.2 s now.
+- **C128 CP/M disks** get a clear error ("Not a regular CBM DOS disk (CP/M, another format, or damaged) …") instead of a broken directory chain.
+
+**The MEGA65**
+- **The transfer helper shows what the worker does,** a line per operation as for the m65 tools: `kio: listDir /GAMES`, `kio: copy /a.prg /x.d81:/a`, in red with "failed" when it fails. Not for `stat` (Dolphin sends dozens a second).
+- **Error messages start with a capital letter.**
+
+### Tested
+
+- **On a MEGA65 R6** over Ethernet, in Dolphin: reordering images on the card and locally, with Sort By → Created showing the new order right away; the disk name tooltips of local images; the lines on the transfer helper's screen, also for failures.
+- **On the R6 with `kioclient`:** copying 20 files between images on the card (the timing above, the files read back unchanged); a folder of 68 images still lists in 0.13 s.
+- **With KDE's own code** (small test programs using Dolphin's lister, its context menu logic and its metadata extraction): the reorder entry inside images on the card and locally, also for view URLs ending in a slash, never on card folders; the folder refresh after a reorder; the F11 disk info of an image's top folder; the extractor's blocks free equal to m65fs's on all five formats and on real disks.
+- **Automated, on every build** (GitHub Actions, Linux amd64 and aarch64): the bridge's tests, the native library through JNI, and the end-to-end checks with `kioclient` (now also reordering, the directory order, the CBM folder type). The release archives are installed as a normal user and checked the same way.
+
+### Getting started
+
+1. Download `m65kio-0.2.0-linux-amd64.tar.gz` (or `-linux-aarch64`), then:
+   ```sh
+   tar xzf m65kio-0.2.0-linux-amd64.tar.gz
+   cd m65kio-0.2.0-linux-amd64
+   ./install.sh               # or: ./install.sh --templates
+   ```
+   It installs into `~/.local`, no root needed, and replaces 0.1.0.
+2. **Quit Dolphin completely and start it again** (it loads the new right-click entries and tooltips). A first install also needs a log out and in, see [0.1.0](https://github.com/woepaul/m65kio/releases/tag/v0.1.0).
+3. In an image, choose View → Sort By → Created to see its directory order.
+
+Uninstall: `~/.local/share/m65kio/uninstall.sh`. Building from source now also needs `kf6-kfilemetadata-devel`.
+
+### Known limits
+
+- **KDE Plasma 6 on Linux**, amd64 or aarch64, as for 0.1.0; one MEGA65 operation at a time.
+- **Two entries with the same name** (separator lines on scene disks) show once in Dolphin, which addresses files by name; the reorder dialog shows both.
+- **No disk info for the images listed in a card folder:** reading each while listing costs about 11 ms per image. `m65.df m65:/DIR/*.d81` (m65fs 0.5.0) shows them all at once.
+- **The tooltip labels for local images are "Title" and "Description":** KDE's file metadata has no labels of its own.
+- **"m65: Reorder entries" is missing at an image's top level on the card when its address ends in a slash** (typed, or Up from a D81 subfolder): Dolphin then doesn't pass the folder's type. "Open disk image as folder" opens images without the slash.
+- REL files, GEOS VLIR files and the headers of D81 subfolders are not shown; Kate's "Add newline at end of file on save" adds a CR to PETSCII text.
 
 ## 0.1.0 (2026-11-30)
 

@@ -313,11 +313,15 @@ final class Ops {
 
   /**
    * The MIME type of a BASIC program ({@link BasicView#MIME}) or SEQ file ({@link View.Text#MIME})
-   * in a disk image, for the right-click entries, else null (KIO goes by the name). The image is in memory once listed (its sizes need
+   * in a disk image, for the right-click entries; text/plain for the (unlisted) {@code __HEADER__},
+   * which "m65: Edit disk name and ID" opens in the text editor; else null (KIO goes by the name). The image is in memory once listed (its sizes need
    * every sector), so looking at the programs costs nothing more. On the card it would cost a
    * read per file: {@code *.prg} files there get the entry by their extension.
    */
   private static String mime(Path p, BasicFileAttributes a) throws IOException {
+    if (inImage(p) && p.getFileName() != null && p.getFileName().toString().equals(CbmFileSystem.HEADER)) {
+      return "text/plain";
+    }
     if (a instanceof CbmFileAttributes c && c.fileType() == FileType.SEQ && !c.isDirectory()) {
       return View.Text.MIME;
     }

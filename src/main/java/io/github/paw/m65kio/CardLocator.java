@@ -109,7 +109,7 @@ final class CardLocator implements Locator {
       var channel = write ? Files.newByteChannel(file, StandardOpenOption.READ, StandardOpenOption.WRITE)
           : Files.newByteChannel(file, StandardOpenOption.READ);
       try {
-        image = CbmFileSystemProvider.newFileSystem(channel, Map.of("readOnly", !write, "listHeader", true));
+        image = CbmFileSystemProvider.newFileSystem(channel, Map.of("readOnly", !write));
       } catch (IOException | RuntimeException e) {
         channel.close();
         throw e;

@@ -286,10 +286,21 @@ translations), so the system's translated names no longer show; globs and icons 
 
 ## `__HEADER__` (2026-11-30)
 
-m65fs's `CbmFileSystem` shows `/__HEADER__` (disk name, ID, DOS type, one per line) when opened
-with env `"listHeader": true`, which `CardLocator` and `LocalImages` pass. `Ops.target` leaves the
-name alone (no CBM name derived). Deleting it does nothing in m65fs (a disk always has a header),
-so a Dolphin delete just leaves it there.
+m65fs's `CbmFileSystem` has `/__HEADER__` (disk name, ID, DOS type, one per line). `Ops.target`
+leaves the name alone (no CBM name derived). Deleting it does nothing in m65fs (a disk always has
+a header).
+- **Not listed** (2026-12-01): listing it (env `"listHeader": true`) broke select-all + copy in
+  Dolphin (the header came along) and it vanished from the view after a save until F5. Now
+  m65kio opens images without `listHeader`; the header is still there by name. The context menu
+  entry "m65: Edit D81 disk name and ID" (second action in `m65kio-open-image.desktop.in`) runs
+  `m65kio-open-image --header URL`: the same URL mapping as "open as folder", plus
+  `__HEADER__`, given to `m65kio-header` (`src/worker/header-dialog.cpp`, next to the script in
+  libexec): a Qt Widgets dialog, three fields, reads and writes the header with
+  `KIO::storedGet`/`storedPut`. Checks lengths as you type (name ≤ 16, ID and DOS type = 2, in
+  code points: PETSCII glyphs can be outside the BMP); characters without a PETSCII equivalent
+  only the worker knows, its error shows in the dialog, which stays open. 32 KB stripped; Qt
+  Widgets/Gui are on every Plasma desktop, `qt6-qtbase-devel` has the headers, so no new
+  dependency. `Ops.mime` gives the header `text/plain` (it is text, for `kioclient exec`).
 
 ## BASIC programs as text (2026-11-30)
 

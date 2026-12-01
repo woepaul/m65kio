@@ -23,10 +23,11 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
 - **Disk images on this computer too:** the same menu entry opens a local `.d64`, `.d71`,
   `.d81`, `.d80` or `.d82` as a folder (`d81:/home/you/game.d81`), with the same reading and
   writing, no MEGA65 needed.
-- **Disk name and ID:** every image shows a file `__HEADER__` with three lines: the disk name,
-  the disk ID and the DOS type, as `DIR` shows them (`new disk`, `00`, `3d`). Open it in Kate,
-  change it and save: the disk is renamed (on the card and locally; a name longer than 16
-  characters is cut).
+- **Disk name and ID:** right-click a disk image, "m65: Edit D81 disk name and ID" (D64 …
+  likewise): a dialog with the disk name (up to 16 characters), the disk ID and the DOS type (2
+  characters each), as `DIR` shows them (`new disk`, `00`, `3d`). OK renames the disk, on the
+  card and locally. Scripts can do the same with the image's hidden file `__HEADER__` (three
+  lines: `kioclient cat m65:/x.d81:/__HEADER__`, and copy a file over it).
 - **BASIC programs as text:** right-click a BASIC program, "m65: Edit as BASIC text", and it
   opens in your text editor as a listing (`10 PRINT "HELLO"`, keywords in capitals, `{clr}`-style
   names for control codes, as `m65.cat -b`). Save, and the text is tokenized back into the

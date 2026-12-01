@@ -13,7 +13,7 @@ include(KDEInstallDirs)
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets)
 find_package(KF6 6.0 REQUIRED COMPONENTS KIO CoreAddons)
 
 # jni.h: only the header (the VM comes from libm65fs.so, or libjvm.so via M65KIO_LIB, at run time)
@@ -43,6 +43,10 @@ endif()
 # opens only local archives as folders on a click, and m65kio declares none). Service menus in
 # user directories must be executable.
 install(PROGRAMS src/worker/m65kio-open-image DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
+# "m65: Edit disk name and ID": the dialog m65kio-open-image --header runs (next to it)
+add_executable(m65kio-header src/worker/header-dialog.cpp)
+target_link_libraries(m65kio-header PRIVATE KF6::KIOCore Qt6::Widgets)
+install(TARGETS m65kio-header DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
 set(M65KIO_OPEN_IMAGE "${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_LIBEXECDIR}/m65kio-open-image")
 foreach(FORMAT d64 d71 d81 d80 d82)  # one entry per format, so the label names it
   configure_file(src/worker/m65kio-open-image.desktop.in m65kio-open-${FORMAT}.desktop @ONLY)

@@ -62,6 +62,7 @@ put "$HERE/lib/m65kio/libm65fs.so" "$PLUGINS/kf6/kio/m65kio/libm65fs.so" 755
 echo "== right-click entries: $DATA/kio/servicemenus"
 put "$HERE/libexec/m65kio-open-image" "$LIBEXEC/m65kio-open-image" 755
 put "$HERE/libexec/m65kio-edit-as" "$LIBEXEC/m65kio-edit-as" 755
+put "$HERE/libexec/m65kio-header" "$LIBEXEC/m65kio-header" 755
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 for f in d64 d71 d81 d80 d82; do

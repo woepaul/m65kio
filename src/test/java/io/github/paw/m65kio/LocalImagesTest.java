@@ -52,11 +52,11 @@ class LocalImagesTest {
 
   @Test
   void browseLikeAnArchive() throws IOException {
-    assertEquals(List.of(".", "__HEADER__"), names(base));
+    assertEquals(List.of("."), names(base));
     ops.put(base + "/Hello.PRG", false, -1, new OpsTest.Recorder().send("10 PRINT"));
     ops.mkdir(base + "/sub");
     ops.put(base + "/sub/a.seq", false, -1, new OpsTest.Recorder().send("a"));
-    assertEquals(List.of(".", "__HEADER__", "hello", "sub"), names(base));
+    assertEquals(List.of(".", "hello", "sub"), names(base));
     assertEquals(List.of(".", "a"), names(base + "/sub"));
     assertEquals(List.of(".", "a"), names(base + ":/sub"));  // m65fs's syntax works too
     var g = new OpsTest.Recorder();
@@ -98,7 +98,7 @@ class LocalImagesTest {
     ops.listDir(base, r);
     assertEquals(List.of("code null", "hello application/x-cbm-basic"), r.listed.stream()
         .filter(e -> e.type() != null).map(e -> e.name() + " " + e.mime()).sorted().toList());
-    assertEquals(List.of(".", "__HEADER__", "code", "hello"), names(base));  // the view is not listed
+    assertEquals(List.of(".", "code", "hello"), names(base));  // the view is not listed
 
     var s = new OpsTest.Recorder();
     ops.stat(base + "/hello.__BASIC__", s);
@@ -164,7 +164,7 @@ class LocalImagesTest {
     var d64 = new Ops(new LocalImages("d64"));
     var r = new OpsTest.Recorder();
     d64.listDir(empty.toString(), r);
-    assertEquals(List.of(".", "__HEADER__"), r.listed.stream().map(OpsTest.Entry::name).toList());
+    assertEquals(List.of("."), r.listed.stream().map(OpsTest.Entry::name).toList());
     assertEquals(174_848, Files.size(empty));
     var text = tmp.resolve("games/notes.d64");  // not empty: never touched
     Files.writeString(text, "not an image");

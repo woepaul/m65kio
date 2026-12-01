@@ -63,7 +63,7 @@ check "remove folder with files" "" "$(kioclient ls m65:/ | grep NEWDIR)"
 : > "$TMP/empty"
 $K copy "$TMP/empty" m65:/GAMES/DISK.D81
 check "new empty .d81 is formatted" "819200" "$(kioclient stat m65:/GAMES/DISK.D81 | awk '$1 == "SIZE" { print $2 }')"
-check "ls empty image" "__HEADER__" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$')"
+check "ls empty image" "" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$')"  # __HEADER__ not listed
 check "header of a new image" "new disk|00|3d" "$(kioclient cat m65:/GAMES/DISK.D81:/__HEADER__ | paste -sd'|')"
 printf 'my games\nmg\n3d\n' > "$TMP/header"
 $K --overwrite copy "$TMP/header" m65:/GAMES/DISK.D81:/__HEADER__
@@ -71,7 +71,7 @@ check "header written (image on the card)" "my games|mg|3d" "$(kioclient cat m65
 printf '10 PRINT "HELLO"' > "$TMP/hello.prg"
 $K copy "$TMP/hello.prg" m65:/GAMES/DISK.D81:/
 $K copy "$TMP/big.prg" m65:/GAMES/disk.d81:/
-check "copy into image: CBM names" "big hello" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$\|^__HEADER__$' | sort | xargs)"
+check "copy into image: CBM names" "big hello" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$' | sort | xargs)"
 kioclient cat m65:/GAMES/DISK.D81:/big > "$TMP/big.back"
 check "cat from image = original" "same" "$(cmp -s "$TMP/big.prg" "$TMP/big.back" && echo same || echo different)"
 $K mkdir m65:/GAMES/DISK.D81:/tools
@@ -84,7 +84,7 @@ check "move out of image (copy + delete)" "BIG.PRG|" "$(kioclient ls m65:/GAMES 
 $K copy m65:/GAMES/BIG.PRG m65:/GAMES/BIG2.PRG
 check "copy card -> card" "300000" "$(kioclient stat m65:/GAMES/BIG2.PRG | awk '$1 == "SIZE" { print $2 }')"
 $K remove m65:/GAMES/DISK.D81:/tools
-check "remove folder in image" "" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$\|^__HEADER__$')"
+check "remove folder in image" "" "$(kioclient ls m65:/GAMES/DISK.D81:/ | grep -v '^\.$')"
 # disk images on this computer (d81: protocol, as Dolphin opens a clicked image)
 LOCAL="$TMP/local"
 mkdir -p "$LOCAL"
@@ -92,7 +92,7 @@ kioclient cat m65:/GAMES/DISK.D81 > "$LOCAL/disk.d81"
 $K copy "$TMP/hello.prg" "d81:$LOCAL/disk.d81/"
 $K mkdir "d81:$LOCAL/disk.d81/sub"
 $K copy "$TMP/hello.prg" "d81:$LOCAL/disk.d81/sub/"
-check "d81: local image" "__HEADER__ hello sub" "$(kioclient ls "d81:$LOCAL/disk.d81" | grep -v '^\.$' | sort | xargs)"
+check "d81: local image" "hello sub" "$(kioclient ls "d81:$LOCAL/disk.d81" | grep -v '^\.$' | sort | xargs)"
 $K --overwrite copy "$TMP/header" "d81:$LOCAL/disk.d81/__HEADER__"
 check "d81: header written (local image)" "my games|mg|3d" "$(kioclient cat "d81:$LOCAL/disk.d81/__HEADER__" | paste -sd'|')"
 check "d81: CBM file type shown" "PRG" "$(kioclient stat "d81:$LOCAL/disk.d81/hello" | awk '$1 == "DISPLAY_TYPE" { print $2 }')"
@@ -101,7 +101,7 @@ kioclient cat "d81:$LOCAL/disk.d81/sub/hello" > "$TMP/hello.local"
 check "d81: cat" "same" "$(cmp -s "$TMP/hello.prg" "$TMP/hello.local" && echo same || echo different)"
 check "d81: outside an image redirects to the folder" "disk.d81" "$(kioclient ls "d81:$LOCAL" | grep -x disk.d81)"
 : > "$LOCAL/new.d64"
-check "d81: empty local file becomes an image" "__HEADER__|174848" "$(kioclient ls "d64:$LOCAL/new.d64" | grep -v "^\.$")|$(stat -c %s "$LOCAL/new.d64")"
+check "d81: empty local file becomes an image" "|174848" "$(kioclient ls "d64:$LOCAL/new.d64" | grep -v "^\.$")|$(stat -c %s "$LOCAL/new.d64")"
 
 # BASIC programs as text (PROGRAM.__BASIC__): on the card, in an image on the card, in a local image
 printf '\x01\x08\x0c\x08\x0a\x00\x99\x20\x22\x48\x49\x22\x00\x00\x00' > "$TMP/basic.prg"  # 10 PRINT "HI"
@@ -137,6 +137,10 @@ open() { M65KIO_DOLPHIN=echo "$OPEN" "$1"; }
 check "open: image on the card" "m65:/GAMES/x.d81:/" "$(open m65:/GAMES/x.d81)"
 check "open: local path" "d81:/home/u/My Disk.d81" "$(open "/home/u/My Disk.d81")"
 check "open: file URL, upper case" "d64:/home/u/My Disk.D64" "$(open "file:///home/u/My%20Disk.D64")"
+header() { M65KIO_OPEN=echo "$OPEN" --header "$1"; }
+check "header: image on the card" "m65:/GAMES/x.d81:/__HEADER__" "$(header m65:/GAMES/x.d81)"
+check "header: local file URL" "d81:/home/u/My Disk.d81/__HEADER__" "$(header "file:///home/u/My%20Disk.d81")"
+check "header: MIME type (text)" "text/plain" "$(kioclient stat m65:/GAMES/DISK.D81:/__HEADER__ | awk '$1 == "MIME_TYPE" { print $2 }')"
 check "image still clean (fsck)" "ok" "$(fsck.fat -n "$IMG" >/dev/null 2>&1 && echo ok || fsck.fat -n "$IMG" 2>&1 | tail -3)"
 
 [[ $fails == 0 ]] && echo "== all passed" || { echo "== $fails failed"; exit 1; }

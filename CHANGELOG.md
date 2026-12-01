@@ -6,6 +6,8 @@ to run without one.
 
 ## Unreleased
 
+- **Disk name and ID** are edited from the context menu now: right-click a disk image, "m65: Edit D81 disk name and ID": a dialog with the disk name, ID and DOS type, checked as you type (name up to 16 characters, ID and DOS type 2); OK renames the disk. `__HEADER__` is no longer listed inside images, so select-all and copy take only the files.
+
 ## 0.1.0 (2026-11-30)
 
 The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.

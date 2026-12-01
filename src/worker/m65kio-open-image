@@ -3,12 +3,25 @@
 # in Dolphin.
 #   m65:/GAMES/x.d81           -> m65:/GAMES/x.d81:/   (on the MEGA65's card)
 #   /home/you/x.d81, file://…  -> d81:/home/you/x.d81  (on this computer; d64: … d82: likewise)
-# M65KIO_DOLPHIN: the program to run instead of dolphin (for tests).
+# "m65: Edit disk name and ID": with --header, runs the dialog m65kio-header (next to this
+# script) on the image's (unlisted) __HEADER__ (disk name, ID, DOS type) instead:
+# m65:/GAMES/x.d81:/__HEADER__, d81:/…/x.d81/__HEADER__.
+# M65KIO_DOLPHIN, M65KIO_OPEN: the programs to run instead of dolphin and m65kio-header (tests).
 dolphin=${M65KIO_DOLPHIN:-dolphin}
+header=
+if [ "$1" = --header ]; then header=1; shift; fi
 url=$1
+show() {  # show FOLDER-URL
+  if [ -n "$header" ]; then
+    case $1 in */) set -- "$1__HEADER__" ;; *) set -- "$1/__HEADER__" ;; esac
+    if [ -n "$M65KIO_OPEN" ]; then exec $M65KIO_OPEN "$1"; fi
+    exec "$(dirname "$0")/m65kio-header" "$1"
+  fi
+  exec "$dolphin" "$1"
+}
 case $url in
   m65:*)
-    exec "$dolphin" "$url:/" ;;
+    show "$url:/" ;;
   file://*)
     path=${url#file://}
     path=${path#localhost}
@@ -19,6 +32,6 @@ case $url in
 esac
 ext=$(printf '%s' "${path##*.}" | tr 'A-Z' 'a-z')
 case $ext in
-  d64|d71|d81|d80|d82) exec "$dolphin" "$ext:$path" ;;
+  d64|d71|d81|d80|d82) show "$ext:$path" ;;
   *) echo "m65kio-open-image: not a disk image: $url" >&2; exit 1 ;;
 esac

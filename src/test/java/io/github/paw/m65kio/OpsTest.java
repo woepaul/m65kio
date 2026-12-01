@@ -301,18 +301,21 @@ class OpsTest {
     var g2 = new Recorder();
     ops().get("/GAMES/disk.d81:/__HEADER__", g2);
     assertEquals("my games\nmg\n3d\n", g2.data.toString());
+    var st = new Recorder();
+    ops().stat("/GAMES/disk.d81:/__HEADER__", st);  // not listed, but there, as text for the editor
+    assertEquals("text/plain", st.stated.getFirst().mime());
   }
 
   @Test
   void insideADiskImage() throws IOException {
     var r = new Recorder();
     ops().listDir("/games/DISK.D81:/", r);
-    assertEquals(List.of(".", "__HEADER__"), r.listed.stream().map(Entry::name).toList());
+    assertEquals(List.of("."), r.listed.stream().map(Entry::name).toList());
     ops().put("/GAMES/disk.d81:/Hello.PRG", false, 1_700_000_000L, new Recorder().send("10 PRINT"));
     ops().put("/GAMES/disk.d81:/notes.seq", false, -1, new Recorder().send("some text"));
     var r2 = new Recorder();
     ops().listDir("/GAMES/disk.d81:", r2);  // (no slash after the colon: the same)
-    assertEquals(List.of(".", "__HEADER__", "hello", "notes"), r2.listed.stream().map(Entry::name).sorted().toList());
+    assertEquals(List.of(".", "hello", "notes"), r2.listed.stream().map(Entry::name).sorted().toList());
     assertEquals(List.of("hello PRG", "notes SEQ"), r2.listed.stream().filter(e -> e.type() != null)
         .map(e -> e.name() + " " + e.type()).sorted().toList());
     var g = new Recorder();
@@ -361,7 +364,7 @@ class OpsTest {
     ops().put("/NEW.D81", false, -1, new Recorder());  // Dolphin's "new empty file"
     var r = new Recorder();
     ops().listDir("/NEW.D81:/", r);
-    assertEquals(List.of(".", "__HEADER__"), r.listed.stream().map(Entry::name).toList());
+    assertEquals(List.of("."), r.listed.stream().map(Entry::name).toList());
     var st = new Recorder();
     ops().stat("/NEW.D81", st);
     assertEquals(819_200, st.stated.getFirst().size());

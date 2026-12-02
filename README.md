@@ -186,21 +186,21 @@ Things to know:
 Dolphin ── KIO ── kioworker ── kio_m65.so (C++, thin shim)
                                  │ JNI: JNI_CreateJavaVM, then static calls into the bridge
                                  ▼
-                               libm65fs.so (GraalVM native image, --shared)
+                               libm65fs.so (GraalVM native image, --shared: SVM)
                                  bridge (Java) ── m65fs ── Ethernet ── MEGA65
                                  │ callbacks: JNI native methods bound with RegisterNatives
                                  ▼
                                kio_m65.so: listEntry, data, readData, …
 ```
 
-Listing a folder, step by step: the worker calls into Java, and Java calls back into the
+Listing a folder, step by step: the worker calls into the SVM, and the SVM calls back into the
 worker for each entry (those callbacks are the `listEntry`, `data`, … above).
 
 ```mermaid
 sequenceDiagram
   participant D as Dolphin (KIO)
   participant S as kio_m65.so (C++)
-  participant B as libm65fs.so (Java: bridge + m65fs)
+  participant B as libm65fs.so (SVM: bridge + m65fs)
   participant M as MEGA65
   D->>S: listDir m65:/GAMES
   S->>B: listDir (JNI call)
@@ -214,9 +214,10 @@ sequenceDiagram
   S-->>D: finished
 ```
 
-The worker plugin starts a Java VM inside the worker process through the JNI Invocation API.
-The VM is a GraalVM native image built as a shared library (18 MB, m65fs included), so it
-starts in about 1 ms and needs no installed Java. All file system logic is Java;
+The worker plugin starts the SVM (Substrate VM, the Java runtime of a GraalVM native image)
+inside the worker process through the JNI Invocation API. libm65fs.so is a GraalVM native image
+built as a shared library (about 20 MB, m65fs included): its SVM starts in about 1 ms and needs
+no installed Java. All file system logic is Java code running in the SVM;
 the C++ side only translates between KIO and the bridge. The same plugin also runs against a
 normal HotSpot JVM (`M65KIO_LIB=…/libjvm.so`, `M65KIO_CLASSPATH=…`) for debugging the Java side.
 

@@ -8,7 +8,7 @@ folders, rename, delete. It works over Ethernet, with no card reader, and nothin
 installed on the MEGA65. Through [kio-fuse](https://invent.kde.org/system/kio-fuse), non-KDE
 programs can use the card too.
 
-![The c64 folder of a MEGA65's SD card in Dolphin, at m65:/c64](docs/dolphin-c64.png)
+![The root folder of a MEGA65's SD card in Dolphin, at m65:/](docs/dolphin-card.png)
 
 The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the same code as the
 `m65.*` command line tools. m65kio is the bridge between it and KDE's KIO.
@@ -70,6 +70,10 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
 - **Plays well with the m65 tools:** it finds the MEGA65 the way they do and shares the
   remembered address, and it gives the MEGA65 back a second after the last operation, so
   `m65.ls` and friends work alongside Dolphin.
+
+<img src="docs/dolphin-menu-edit-basic.png" width="49%" alt="Dolphin's context menu on a BASIC program in a D64 image, with the entry m65: Edit as BASIC text"> <img src="docs/dolphin-kate-basic.png" width="49%" alt="The BASIC program opened as a text listing in Kate">
+
+*A BASIC program in a D64 image on the card, edited as text: the menu entry, and the listing in Kate.*
 
 Status: early; tested with an R6 board. Linux and KDE Plasma 6 only. No packages yet: build it
 from source (below).
@@ -145,6 +149,8 @@ Open `m65:/` in Dolphin (or any KDE file dialog). Paths are those of the card: `
 right-click the image → **m65: Open d81 disk image as folder** (d64, d71, … likewise), or add `:/` after the image's name:
 `m65:/GAMES/game.d81:/` (names there are case-sensitive, as on the drive). The same menu entry
 opens local disk images, as `d81:/path/to/game.d81`.
+
+![Dolphin's context menu on a D81 image on the card, with the entry m65: Open d81 disk image as folder](docs/dolphin-menu-open-d81.png)
 
 From a terminal:
 

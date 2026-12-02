@@ -2,6 +2,7 @@
 # Puts "Create New" templates for empty disk images into your templates folder (~/Templates,
 # xdg-user-dir TEMPLATES), which Dolphin's "Create New" menu reads. Run once; delete the ones you
 # don't need (e.g. keep only the D81 one): this script never overwrites or restores existing files.
+# INSTALL.md describes what this creates: keep it up to date.
 #
 #   tools/install-templates.sh              all five: d64 d71 d81 d80 d82
 #   tools/install-templates.sh d81          only some

@@ -7,7 +7,10 @@
 #
 # KDE programs find the worker through QT_PLUGIN_PATH, set for your session in
 # ~/.config/environment.d/m65kio.conf: active after logging out and in again.
-# ~/.local/share/m65kio/uninstall.sh removes it again.
+# ~/.local/share/m65kio/uninstall.sh removes it again. INSTALL.md lists every file it installs.
+#
+# Maintainers: keep INSTALL.md up to date when this script changes
+# (CI: tools/check-install-doc.sh).
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)

@@ -6,6 +6,8 @@ to run without one.
 
 ## Unreleased
 
+- **INSTALL.md in the release archive:** every file `install.sh` puts into your home folder, as a tree, and what updating and uninstalling do.
+
 ## 0.2.2 (2026-12-01)
 
 The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.

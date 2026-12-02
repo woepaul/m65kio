@@ -56,6 +56,11 @@ setup): **`NOTES.md`, read it before designing anything.**
 - m65fs is a JPMS module `io.github.paw.m65fs`; `tools` is **not** exported. Its native-image
   metadata (`META-INF/native-image/io.github.paw/m65fs/reachability-metadata.json`, the MEGA65
   blobs as resources) is inside the jar and is picked up automatically by native-image.
+- `INSTALL.md` (in the release archive) shows every file `dist/install.sh` puts down, as a tree,
+  with what update and uninstall do. Any change to `dist/install.sh`, `dist/uninstall.sh`,
+  `tools/install-templates.sh` or the archive's contents updates it in the same commit. CI
+  (`tools/check-install-doc.sh`, after installing the archive) fails when an installed file's
+  name is missing from it; it doesn't notice stale entries or wrong descriptions.
 - Changes needed in m65fs go there (its own conventions: CHANGELOG "Unreleased" entry, tests,
   README); the first one is in `NOTES.md` ("Needed from m65fs").
 

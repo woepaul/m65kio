@@ -1,7 +1,7 @@
 #!/bin/sh
 # Removes m65kio as install.sh put it: every file it lists in ~/.local/share/m65kio/installed-files,
 # the MIME types from the database and the QT_PLUGIN_PATH file it wrote. "Create New" templates in
-# ~/Templates stay (yours to keep or delete).
+# ~/Templates stay (yours to keep or delete). Described in INSTALL.md: keep it up to date.
 set -eu
 
 keep_env=false

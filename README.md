@@ -100,7 +100,8 @@ It installs into `~/.local` (no root needed) and sets `QT_PLUGIN_PATH` for your 
 `~/.config/environment.d/m65kio.conf`: log out and in again, and every KDE program knows `m65:`
 and `d64:` … `d82:`. Running `./install.sh` from a newer archive replaces the installed version;
 `~/.local/share/m65kio/uninstall.sh` removes everything it installed (templates in `~/Templates`
-stay). Java is not needed: the library is a self-contained native image. The worker is built on
+stay). [INSTALL.md](INSTALL.md) (also in the archive) lists every file it installs and where.
+Java is not needed: the library is a self-contained native image. The worker is built on
 Fedora (current KF6 and Qt 6); a distribution with older KDE Frameworks may need a build from
 source (below).
 

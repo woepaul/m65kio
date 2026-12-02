@@ -133,6 +133,7 @@ jobs:
           chmod -R a+rX "$PWD"
           su tester -c 'cd /home/tester/m65kio-*/ && ./install.sh --templates'
           su tester -c "QT_QPA_PLATFORM=offscreen $PWD/tools/test-worker.sh /home/tester/.local"
+          su tester -c "$PWD/tools/check-install-doc.sh"
           su tester -c 'sh ~/.local/share/m65kio/uninstall.sh'
           test ! -e /home/tester/.local/lib64/plugins/kf6/kio/kio_m65.so
 

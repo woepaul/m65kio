@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The release archive: m65kio-VERSION-PLATFORM.tar.gz with the built worker plugin and
-# libm65fs.so, the helpers, right-click entries, MIME types and install.sh / uninstall.sh
-# (dist/). Run after tools/build-native.sh and the CMake build (CI's worker job does).
+# libm65fs.so, the helpers, right-click entries, MIME types, install.sh / uninstall.sh
+# (dist/) and INSTALL.md (what install.sh puts where). Run after tools/build-native.sh and
+# the CMake build (CI's worker job does).
 #
 #   tools/package.sh VERSION PLATFORM [BUILD_DIR]     e.g. tools/package.sh 0.1.0 linux-amd64
 set -euo pipefail
@@ -36,7 +37,7 @@ install -m 755 "$HERE/src/worker/m65kio-open-image" "$HERE/src/worker/m65kio-edi
 install -m 644 "$HERE"/src/worker/*.desktop.in "$HERE/src/worker/m65kio-mime.xml" "$STAGE/share/"
 install -m 755 "$HERE/tools/install-templates.sh" "$STAGE/share/"
 install -m 755 "$HERE/dist/install.sh" "$HERE/dist/uninstall.sh" "$STAGE/"
-install -m 644 "$HERE/README.md" "$HERE/LICENSE" "$STAGE/"
+install -m 644 "$HERE/README.md" "$HERE/INSTALL.md" "$HERE/LICENSE" "$STAGE/"
 
 tar -C "$OUT" -czf "$OUT/$NAME.tar.gz" --owner=0 --group=0 "$NAME"
 echo "$OUT/$NAME.tar.gz"

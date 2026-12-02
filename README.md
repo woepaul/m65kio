@@ -193,6 +193,27 @@ Dolphin ── KIO ── kioworker ── kio_m65.so (C++, thin shim)
                                kio_m65.so: listEntry, data, readData, …
 ```
 
+Listing a folder, step by step: the worker calls into Java, and Java calls back into the
+worker for each entry (those callbacks are the `listEntry`, `data`, … above).
+
+```mermaid
+sequenceDiagram
+  participant D as Dolphin (KIO)
+  participant S as kio_m65.so (C++)
+  participant B as libm65fs.so (Java: bridge + m65fs)
+  participant M as MEGA65
+  D->>S: listDir m65:/GAMES
+  S->>B: listDir (JNI call)
+  B->>M: read directory (Ethernet)
+  M-->>B: entries
+  loop for each file
+    B-->>S: listEntry (callback)
+    S-->>D: entry appears in Dolphin
+  end
+  B-->>S: returns
+  S-->>D: finished
+```
+
 The worker plugin starts a Java VM inside the worker process through the JNI Invocation API.
 The VM is a GraalVM native image built as a shared library (18 MB, m65fs included), so it
 starts in about 1 ms and needs no installed Java. All file system logic is Java;

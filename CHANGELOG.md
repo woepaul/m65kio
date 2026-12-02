@@ -6,7 +6,29 @@ to run without one.
 
 ## Unreleased
 
-- **INSTALL.md in the release archive:** every file `install.sh` puts into your home folder, as a tree, and what updating and uninstalling do.
+## 0.2.3 (2026-12-02)
+
+The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.
+
+v0.2.3 changes nothing in the worker: the archive now says exactly what installing it does.
+
+### What's new
+
+- **INSTALL.md in the release archive:** every file `install.sh` puts into your home folder, as a tree, what it needs (KDE Plasma 6, no Java, no m65fs), and what updating and uninstalling do.
+- **README:** new screenshots, and a step-by-step diagram of how the worker and libm65fs.so call each other.
+- Built on [m65fs](https://github.com/woepaul/m65fs) 0.5.4, as 0.2.2.
+
+### Tested
+
+- On every build: a fresh install of the release archive as a normal user is checked against INSTALL.md (every installed file must be listed), then tested end to end with `kioclient` and uninstalled.
+
+### Getting started
+
+Download `m65kio-0.2.3-linux-amd64.tar.gz` (or `-linux-aarch64`), unpack it, read INSTALL.md if you like, and run `./install.sh`; it replaces 0.2.x. Then quit Dolphin completely and start it again. More in [0.2.0](https://github.com/woepaul/m65kio/releases/tag/v0.2.0).
+
+### Known limits
+
+As for [0.2.0](https://github.com/woepaul/m65kio/releases/tag/v0.2.0).
 
 ## 0.2.2 (2026-12-01)
 

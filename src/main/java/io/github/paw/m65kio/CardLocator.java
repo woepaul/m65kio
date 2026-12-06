@@ -19,7 +19,7 @@ import java.util.Map;
  *
  * <p>The session (the open card file system, with its directory and FAT caches) stays open
  * between operations, until {@link #release()}: the worker releases it after a second without
- * commands, so the MEGA65's helper is free again for other clients (the m65 tools) soon, while
+ * commands, so the paused program on the MEGA65 continues (and the m65 tools get the MEGA65) soon, while
  * a burst of operations (Dolphin stats the whole path on every drag event, KIO copies or deletes
  * a folder file by file) shares one session. The disk images last used (up to {@link
  * #MAX_IMAGES}, so copying from one image into another doesn't swap them for every file) stay
@@ -40,11 +40,6 @@ final class CardLocator implements Locator {
   /** The disk images open on the card, by their card file's identity, least recently used first. */
   private final Map<String, OpenImage> images = new LinkedHashMap<>(4, 0.75f, true);
 
-  /** The line last shown on the helper's screen in this session (an equal one is not repeated). */
-  private String shownLine;
-  /** Whether the current operation showed a line (else a failure is not this line's). */
-  private boolean shownNow;
-
   CardLocator(CardSource source) {
     this.source = source;
   }
@@ -61,7 +56,7 @@ final class CardLocator implements Locator {
   }
 
   /**
-   * Closes the session, if one is open (the helper keeps running for the next one); the disk
+   * Closes the session, if one is open (the program on the MEGA65 continues); the disk
    * images open on it first, which writes their changes to the card.
    */
   @Override
@@ -79,46 +74,7 @@ final class CardLocator implements Locator {
         }
         session = null;
       }
-      shownLine = null;
     }
-  }
-
-  @Override
-  public void show(String command, String... args) {
-    String line = "kio: " + command + (args.length == 0 ? "" : " " + String.join(" ", args));
-    if (session == null || !session.isOpen()) {
-      return;
-    }
-    if (line.equals(shownLine)) {
-      shownNow = true;  // shown just before: a failure marks it
-      return;
-    }
-    try {
-      // a line too long for the helper's 80 columns keeps "kio: COMMAND " and the end of the paths
-      session.showOnMega65(line, Mega65FileSystem.LineKind.COMMAND, false, ("kio: " + command + " ").length());
-      shownLine = line;
-      shownNow = true;
-    } catch (IOException | RuntimeException e) {
-      // only a log line: the operation goes on
-    }
-  }
-
-  @Override
-  public void beginOperation() {
-    shownNow = false;
-  }
-
-  @Override
-  public void showFailed() {
-    if (session == null || !session.isOpen() || shownLine == null || !shownNow) {
-      return;
-    }
-    try {
-      session.showOnMega65(shownLine + " failed", Mega65FileSystem.LineKind.ERROR, true, 0);
-    } catch (IOException | RuntimeException e) {
-      // only a log line
-    }
-    shownLine = null;
   }
 
   @Override

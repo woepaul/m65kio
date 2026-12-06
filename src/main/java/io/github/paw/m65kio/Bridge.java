@@ -2,7 +2,6 @@ package io.github.paw.m65kio;
 
 import io.github.paw.m65fs.cbm.DiskFullException;
 import io.github.paw.m65fs.fat32.NoContiguousSpaceException;
-import io.github.paw.m65fs.remotesd.Mega65BusyException;
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryNotEmptyException;
@@ -31,7 +30,7 @@ public final class Bridge {
   public static final int IS_DIRECTORY = 2;
   public static final int IS_FILE = 3;
   public static final int ACCESS_DENIED = 4;
-  /** No MEGA65 found, or its helper is busy: the message says which. */
+  /** No MEGA65 found, or it is busy with another session: the message says which. */
   public static final int CANNOT_CONNECT = 5;
   public static final int CANNOT_READ = 6;
   public static final int INTERNAL = 7;
@@ -128,14 +127,10 @@ public final class Bridge {
 
   private static int run(long ctx, Op op) {
     try {
-      OPS.begin();
       op.run();
       return OK;
     } catch (Throwable e) {
       int code = code(e);
-      if (code != NOT_IN_IMAGE && code != CANCELLED) {
-        OPS.failed();  // its line on the MEGA65's screen in red
-      }
       if (code == CANNOT_CONNECT || code == CANNOT_READ || code == INTERNAL || code == CANCELLED) {
         OPS.release();  // the session may be broken or half-way through something: start afresh
       }
@@ -161,7 +156,6 @@ public final class Bridge {
       case Ops.IsDirectoryException _ -> IS_DIRECTORY;
       case NotDirectoryException _ -> IS_FILE;
       case AccessDeniedException _ -> ACCESS_DENIED;
-      case Mega65BusyException _ -> CANNOT_CONNECT;
       case IOException _ -> CANNOT_READ;
       default -> INTERNAL;
     };

@@ -171,14 +171,15 @@ Environment variables (as for the m65 tools):
 
 Things to know:
 
-- The MEGA65 serves one client at a time, so Dolphin's jobs on `m65:/` run one after the other.
-  While a job runs, an `m65.*` command gets "busy"; a second after the last operation the card
-  is free again. The worker itself waits up to 10 s when an `m65.*` command is running.
+- While Dolphin works on `m65:/`, the program running on the MEGA65 is paused (grey border);
+  a second after the last operation it continues where it was. The MEGA65 serves one session
+  at a time: Dolphin's jobs run one after the other, and the worker and the `m65.*` commands
+  wait up to 10 s for each other.
 - A file is written to the card in one contiguous run. If no free run is large enough, Dolphin
   reports "disk full", even if the free space in total would suffice (`m65.defrag` and
   `m65.df --contiguous` help).
-- The first operation after the MEGA65 was reset starts the transfer helper on it: the screen
-  switches to the transfer screen, as with the m65 tools.
+- It needs a MEGA65 core with the Ethernet run-and-continue trap, as the m65 tools do (see
+  m65fs's README).
 
 ## How it works
 

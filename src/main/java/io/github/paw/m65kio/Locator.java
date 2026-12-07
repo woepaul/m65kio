@@ -19,6 +19,13 @@ interface Locator {
   /** Closes what is open (writes the changes of a disk image). */
   void release();
 
+  /**
+   * Shows what is being done in the top row of the MEGA65's screen (the card only; if it takes
+   * longer); {@code bytes} to move to or from the card, for the percentage, or negative. After the
+   * operation's last {@link #resolve}.
+   */
+  default void show(String text, long bytes) {}
+
   /** Whether something is open (for tests). */
   boolean isOpen();
 }

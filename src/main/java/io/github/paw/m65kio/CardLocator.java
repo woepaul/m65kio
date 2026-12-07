@@ -78,6 +78,23 @@ final class CardLocator implements Locator {
   }
 
   @Override
+  public void show(String text, long bytes) {
+    var card = session;
+    if (card == null || !card.isOpen()) {
+      return;
+    }
+    long start = card.bytesRead() + card.bytesWritten();
+    try {
+      card.showStatus("kio: " + text, () -> {
+        long moved = card.bytesRead() + card.bytesWritten() - start;
+        return bytes > 0 ? Math.clamp(moved * 100 / bytes, 0, 100) + "%" : moved / 1024 + " kb";
+      });
+    } catch (IOException | RuntimeException e) {
+      // only a status line: the operation goes on (and reports what is wrong)
+    }
+  }
+
+  @Override
   public boolean isOpen() {
     return session != null && session.isOpen();
   }

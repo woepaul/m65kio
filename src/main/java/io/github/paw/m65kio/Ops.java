@@ -177,6 +177,7 @@ final class Ops {
     if (a.isDirectory()) {
       throw new IsDirectoryException(path);
     }
+    locator.show("get " + name(p), inImage(p) ? -1 : a.size());
     sink.totalSize(a.size());
     var buf = new byte[BLOCK];
     try (var in = Files.newInputStream(p)) {
@@ -209,6 +210,7 @@ final class Ops {
     }
     var p = target(resolve(path, true));
     replaceable(p, path, overwrite);
+    locator.show("put " + name(p), -1);
     if (p.getFileSystem() instanceof Mega65FileSystem card) {
       card.write(p, new SinkChannel(sink), -1);
       if (mtime >= 0) {
@@ -286,6 +288,7 @@ final class Ops {
       var dst = target(resolve(to, true));
       src = resolve(from, true);  // (the same session, now writable)
       replaceable(dst, to, overwrite);
+      locator.show("copy " + name(src), inImage(src) ? -1 : 2 * Files.size(src));
       if (overwrite) {
         Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
       } else {
@@ -297,9 +300,11 @@ final class Ops {
     if (intoImage && Files.size(src) > MAX_IMAGE_FILE) {
       throw new io.github.paw.m65fs.cbm.DiskFullException(from + " is too large for a disk image");
     }
+    locator.show("copy " + name(src), -1);
     var data = Files.readAllBytes(src);
     var dst = target(resolve(to, true));
     replaceable(dst, to, overwrite);
+    locator.show("copy " + name(dst), -1);
     Files.write(dst, data);
     if (mtime >= 0 && !inImage(dst)) {
       Files.setLastModifiedTime(dst, FileTime.from(mtime, TimeUnit.SECONDS));
@@ -343,6 +348,7 @@ final class Ops {
     if (isFile && a.isDirectory()) {
       throw new IsDirectoryException(path);
     }
+    locator.show("delete " + name(p), -1);
     Files.delete(p);
   }
 

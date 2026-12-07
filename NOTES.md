@@ -157,7 +157,7 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
   instead takes 29 s on the user's 28 GB card (`m65.df --contiguous`), so m65fs streams into
   the free run at the allocation hint, checked as it goes. KIO kills a cancelled job's worker
   with SIGTERM and gives it 5 s (`wasKilled()`); the write then fails and the card is unchanged.
-  A get checks it after each block. When the connection is gone, KIO calls `exit()` inside `data()`
+  A get checks it after each block, a copy within the card too (`Callbacks.cancelled`). When the connection is gone, KIO calls `exit()` inside `data()`
   instead: `Jvm::releaseAtExit` closes the session.
   The source mtime arrives as metadata `modified` (ISO). Deleting a folder: KIO lists it and
   calls `del` per file, then per folder (one session each).

@@ -65,6 +65,10 @@ jbyteArray JNICALL native_readData(JNIEnv *env, jclass, jlong ctx) {
   return a;
 }
 
+jboolean JNICALL native_cancelled(JNIEnv *, jclass, jlong ctx) {
+  return receiver(ctx)->onCancelled() ? JNI_TRUE : JNI_FALSE;
+}
+
 void JNICALL native_error(JNIEnv *env, jclass, jlong ctx, jint code, jstring message) {
   receiver(ctx)->onError(code, toQString(env, message));
 }
@@ -180,6 +184,7 @@ bool Jvm::start(QString *error, const QByteArray &protocol) {
     {const_cast<char *>("totalSize"), const_cast<char *>("(JJ)V"), reinterpret_cast<void *>(native_totalSize)},
     {const_cast<char *>("data"), const_cast<char *>("(J[BI)Z"), reinterpret_cast<void *>(native_data)},
     {const_cast<char *>("readData"), const_cast<char *>("(J)[B"), reinterpret_cast<void *>(native_readData)},
+    {const_cast<char *>("cancelled"), const_cast<char *>("(J)Z"), reinterpret_cast<void *>(native_cancelled)},
     {const_cast<char *>("error"), const_cast<char *>("(JILjava/lang/String;)V"), reinterpret_cast<void *>(native_error)},
   };
   if (m_env->RegisterNatives(callbacks, natives, std::size(natives)) != JNI_OK) return fail("RegisterNatives failed");

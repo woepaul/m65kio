@@ -229,6 +229,8 @@ private:
     return *ok ? buffer : QByteArray();
   }
 
+  bool onCancelled() override { return wasKilled(); }
+
   void onError(int code, const QString &message) override {
     m_errorCode = code;
     m_errorText = message;

@@ -75,7 +75,7 @@ public final class Bridge {
 
   /** @param mtime modification time to set on the card (seconds since the epoch), negative for none */
   public static int copy(long ctx, String from, String to, boolean overwrite, long mtime) {
-    return run(ctx, () -> ops().copy(from, to, overwrite, mtime));
+    return run(ctx, () -> ops().copy(from, to, overwrite, mtime, () -> Callbacks.cancelled(ctx)));
   }
 
   public static int mkdir(long ctx, String path) {

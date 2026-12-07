@@ -45,6 +45,8 @@ public:
   virtual bool onData(const QByteArray &data) = 0;
   // The next block of a put: empty at the end; *ok false if the job was cancelled or failed.
   virtual QByteArray onReadData(bool *ok) = 0;
+  // Whether the job was cancelled (asked during copies within the card).
+  virtual bool onCancelled() = 0;
   virtual void onError(int code, const QString &message) = 0;
 };
 

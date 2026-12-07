@@ -80,8 +80,8 @@ class LocalImagesTest {
     var other = tmp.resolve("games/other.d81");
     Files.copy(d81, other);
     ops.put(base + "/x", false, -1, new OpsTest.Recorder().send("data"));
-    ops.copy(base + "/x", other + "/y", false, -1);
-    ops.copy(base + "/x", base + "/z", false, -1);
+    ops.copy(base + "/x", other + "/y", false, -1, () -> false);
+    ops.copy(base + "/x", base + "/z", false, -1, () -> false);
     ops.rename(base + "/z", base + "/w", false);
     assertEquals(Bridge.UNSUPPORTED, Bridge.code(assertThrows(UnsupportedOperationException.class,
         () -> ops.rename(base + "/x", other + "/x", false))));

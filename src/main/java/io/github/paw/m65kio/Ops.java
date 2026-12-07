@@ -13,9 +13,12 @@ import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.DosFileAttributeView;
+import java.nio.file.attribute.DosFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /**
  * The KIO operations, written against NIO paths: on the card and inside disk images on it
@@ -274,14 +277,15 @@ final class Ops {
 
   /**
    * Copies a file within the worker (KIO would otherwise need two m65: workers at once, one
-   * reading and one writing, and the protocol allows one). Within the card or within one image:
-   * {@code Files.copy} (times kept on the card); between them (into, out of or between images,
+   * reading and one writing, and the protocol allows one). Within the card: streamed (times and
+   * attributes kept); within one image: {@code Files.copy}; between them (into, out of or between images,
    * one image is open at a time) through memory: files in images are small. Into an image under
    * the derived CBM name, as {@link #put}.
    *
    * @param mtime the modification time to set on the card (seconds), or negative
+   * @param cancelled asked between blocks: a cancelled copy leaves the target as it was
    */
-  void copy(String from, String to, boolean overwrite, long mtime) throws IOException {
+  void copy(String from, String to, boolean overwrite, long mtime, BooleanSupplier cancelled) throws IOException {
     var src = resolve(from, false);
     if (Files.isDirectory(src)) {
       throw new IsDirectoryException(from);
@@ -291,7 +295,9 @@ final class Ops {
       src = resolve(from, true);  // (the same session, now writable)
       replaceable(dst, to, overwrite);
       locator.show("copy " + name(src), inImage(src) ? -1 : 2 * Files.size(src));
-      if (overwrite) {
+      if (src.getFileSystem() instanceof Mega65FileSystem card && Files.size(src) > 0) {
+        copyOnCard(card, src, dst, cancelled);
+      } else if (overwrite) {
         Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
       } else {
         Files.copy(src, dst, StandardCopyOption.COPY_ATTRIBUTES);
@@ -304,12 +310,66 @@ final class Ops {
     }
     locator.show("copy " + name(src), -1);
     var data = Files.readAllBytes(src);
+    if (cancelled.getAsBoolean()) {
+      throw new CancelledException();
+    }
     var dst = target(resolve(to, true));
     replaceable(dst, to, overwrite);
     locator.show("copy " + name(dst), -1);
     Files.write(dst, data);
     if (mtime >= 0 && !inImage(dst)) {
       Files.setLastModifiedTime(dst, FileTime.from(mtime, TimeUnit.SECONDS));
+    }
+  }
+
+  /** {@code Files.copy} with the attributes, but it can be cancelled (KIO kills the worker after 5 s). */
+  private static void copyOnCard(Mega65FileSystem card, Path src, Path dst, BooleanSupplier cancelled)
+      throws IOException {
+    if (Files.exists(dst) && Files.isSameFile(src, dst)) {
+      return;
+    }
+    var a = Files.readAttributes(src, DosFileAttributes.class);
+    try (var in = Files.newByteChannel(src)) {
+      card.write(dst, new CancellableChannel(in, cancelled), a.size());
+    }
+    var view = Files.getFileAttributeView(dst, DosFileAttributeView.class);
+    view.setTimes(a.lastModifiedTime(), a.lastAccessTime(), a.creationTime());
+    if (a.isHidden()) {
+      view.setHidden(true);
+    }
+    if (a.isSystem()) {
+      view.setSystem(true);
+    }
+    if (a.isReadOnly()) {
+      view.setReadOnly(true);
+    }
+  }
+
+  private record CancellableChannel(ReadableByteChannel in, BooleanSupplier cancelled) implements ReadableByteChannel {
+    @Override
+    public int read(ByteBuffer dst) throws IOException {
+      if (cancelled.getAsBoolean()) {
+        throw new CancelledException();
+      }
+      if (dst.remaining() <= BLOCK) {
+        return in.read(dst);
+      }
+      var part = dst.slice(dst.position(), BLOCK);
+      int n = in.read(part);
+      if (n > 0) {
+        dst.position(dst.position() + n);
+      }
+      return n;
+    }
+
+    @Override
+    public boolean isOpen() {
+      return in.isOpen();
+    }
+
+    @Override
+    public void close() throws IOException {
+      in.close();
     }
   }
 

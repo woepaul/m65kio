@@ -23,6 +23,9 @@ final class Callbacks {
   /** The next block of a put: empty at the end, null if the job was cancelled or failed. */
   static native byte[] readData(long ctx);
 
+  /** Whether the job was cancelled (asked during long operations without data callbacks). */
+  static native boolean cancelled(long ctx);
+
   /** The operation failed: {@code code} one of {@link Bridge}'s error codes. */
   static native void error(long ctx, int code, String message);
 

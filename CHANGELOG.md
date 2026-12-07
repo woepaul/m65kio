@@ -6,9 +6,9 @@ to run without one.
 
 ## Unreleased
 
-- **Cancelling a copy from the card ends it properly:** the session with the MEGA65 is closed at
+- **Cancelling a copy from or within the card ends it properly:** the session with the MEGA65 is closed at
   once, also when the application quits or crashes; before, the MEGA65's program waited seconds
-  for its watchdog, and the status line stayed on its screen.
+  for its watchdog, and the status line stayed on its screen. A cancelled copy within the card leaves the target as it was.
 
 ## 0.2.3 (2026-12-02)
 

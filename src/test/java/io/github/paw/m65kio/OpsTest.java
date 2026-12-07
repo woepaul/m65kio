@@ -413,11 +413,11 @@ class OpsTest {
     }
     ops().mkdir("/GAMES/disk.d81:/sub");
     for (var n : List.of("a", "b", "c")) {  // source and target alternate, both stay open
-      ops().copy("/SRC.D64:/" + n, "/GAMES/disk.d81:/sub/" + n, false, -1);
+      ops().copy("/SRC.D64:/" + n, "/GAMES/disk.d81:/sub/" + n, false, -1, () -> false);
     }
     ops().put("/THIRD.D81", false, -1, new Recorder());  // a card write: both written and closed
     ops().put("/THIRD.D81:/x", false, -1, new Recorder().send("x"));
-    ops().copy("/SRC.D64:/a", "/GAMES/disk.d81:/a", false, -1);  // a third image open: the oldest goes
+    ops().copy("/SRC.D64:/a", "/GAMES/disk.d81:/a", false, -1, () -> false);  // a third image open: the oldest goes
     var image = new Recorder();
     ops().get("/THIRD.D81", image);  // the image as a file: closed (written) first
     try (var disk = CbmFileSystemProvider.newFileSystem(inMemory(image.data.toByteArray()), Map.of())) {
@@ -450,24 +450,43 @@ class OpsTest {
   }
 
   @Test
+  void cancelledCopyLeavesTheCardAsItWas() throws IOException {
+    ops().put("/LONG.BIN", false, 1_000_000_000L, new Recorder().send(new byte[40 * Ops.BLOCK]));
+    ops().put("/KEEP.BIN", false, -1, new Recorder().send("old"));
+    for (var to : List.of("/KEEP.BIN", "/GONE.BIN")) {
+      int[] asked = {0};
+      var e = assertThrows(Ops.CancelledException.class,
+          () -> ops().copy("/LONG.BIN", to, true, -1, () -> ++asked[0] > 20));
+      assertEquals(Bridge.CANCELLED, Bridge.code(e));
+    }
+    assertEquals("old", read("/KEEP.BIN"));
+    assertFalse(exists("/GONE.BIN"));
+    ops().copy("/LONG.BIN", "/KEEP.BIN", true, -1, () -> false);
+    var r = new Recorder();
+    ops().stat("/KEEP.BIN", r);
+    assertEquals(40L * Ops.BLOCK, r.stated.getFirst().size());
+    assertEquals(1_000_000_000L, r.stated.getFirst().mtime());
+  }
+
+  @Test
   void copyEverywhere() throws IOException {
-    ops().copy("/TYPEME", "/GAMES/typeme.txt", false, -1);                  // card -> card
+    ops().copy("/TYPEME", "/GAMES/typeme.txt", false, -1, () -> false);                  // card -> card
     assertEquals("HELLO MEGA65\r", read("/GAMES/TYPEME.TXT"));
-    ops().copy("/GAMES/typeme.txt", "/GAMES/disk.d81:/typeme.seq", false, -1);  // card -> image
+    ops().copy("/GAMES/typeme.txt", "/GAMES/disk.d81:/typeme.seq", false, -1, () -> false);  // card -> image
     assertEquals(List.of("typeme"), namesInImage("/GAMES/disk.d81", "/"));
-    ops().copy("/GAMES/disk.d81:/typeme", "/BACK.TXT", false, 1_700_000_000L);  // image -> card
+    ops().copy("/GAMES/disk.d81:/typeme", "/BACK.TXT", false, 1_700_000_000L, () -> false);  // image -> card
     assertEquals("HELLO MEGA65\r", read("/BACK.TXT"));
     ops().put("/OTHER.D81", false, -1, new Recorder());
-    ops().copy("/GAMES/disk.d81:/typeme", "/OTHER.D81:/copy", false, -1);   // image -> image
+    ops().copy("/GAMES/disk.d81:/typeme", "/OTHER.D81:/copy", false, -1, () -> false);   // image -> image
     assertEquals(List.of("copy"), namesInImage("/OTHER.D81", "/"));
-    ops().copy("/GAMES/disk.d81:/typeme", "/GAMES/disk.d81:/again", false, -1);  // within one image
+    ops().copy("/GAMES/disk.d81:/typeme", "/GAMES/disk.d81:/again", false, -1, () -> false);  // within one image
     assertEquals(List.of("again", "typeme"), namesInImage("/GAMES/disk.d81", "/"));
-    assertThrows(Ops.AlreadyExistsException.class, () -> ops().copy("/TYPEME", "/BACK.TXT", false, -1));
-    ops().copy("/TYPEME", "/BACK.TXT", true, -1);
-    assertThrows(Ops.IsDirectoryException.class, () -> ops().copy("/GAMES", "/G2", false, -1));
+    assertThrows(Ops.AlreadyExistsException.class, () -> ops().copy("/TYPEME", "/BACK.TXT", false, -1, () -> false));
+    ops().copy("/TYPEME", "/BACK.TXT", true, -1, () -> false);
+    assertThrows(Ops.IsDirectoryException.class, () -> ops().copy("/GAMES", "/G2", false, -1, () -> false));
     assertEquals(Bridge.DISK_FULL, Bridge.code(assertThrows(IOException.class, () -> {
       ops().put("/HUGE.BIN", false, -1, new Recorder().send("x".repeat(3_000_000)));
-      ops().copy("/HUGE.BIN", "/GAMES/disk.d81:/huge", false, -1);
+      ops().copy("/HUGE.BIN", "/GAMES/disk.d81:/huge", false, -1, () -> false);
     })));
   }
 }

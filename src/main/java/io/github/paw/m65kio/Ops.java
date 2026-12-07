@@ -183,7 +183,9 @@ final class Ops {
     try (var in = Files.newInputStream(p)) {
       int n;
       while ((n = in.readNBytes(buf, 0, buf.length)) > 0) {
-        sink.data(buf, n);
+        if (!sink.data(buf, n)) {
+          throw new CancelledException();
+        }
       }
     }
   }
@@ -459,7 +461,7 @@ final class Ops {
     }
   }
 
-  /** The worker cancelled a put (or its data source failed). */
+  /** The job was cancelled (or a put's data source failed). */
   static final class CancelledException extends IOException {
     private static final long serialVersionUID = 1L;
 

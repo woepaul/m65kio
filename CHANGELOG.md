@@ -6,6 +6,10 @@ to run without one.
 
 ## Unreleased
 
+- **Cancelling a copy from the card ends it properly:** the session with the MEGA65 is closed at
+  once, also when the application quits or crashes; before, the MEGA65's program waited seconds
+  for its watchdog, and the status line stayed on its screen.
+
 ## 0.2.3 (2026-12-02)
 
 The MEGA65's SD card as a folder in **Dolphin** and every KDE program: `m65:/`, over Ethernet, no card reader and nothing to install on the MEGA65.

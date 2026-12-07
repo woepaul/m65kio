@@ -41,7 +41,8 @@ public:
   virtual void onStatEntry(const QString &name, qint64 size, qint64 mtime, qint64 created, bool isDir, const QString &type,
                            const QString &mime, const QStringList &extras) = 0;
   virtual void onTotalSize(qint64 size) = 0;
-  virtual void onData(const QByteArray &data) = 0;
+  // A block of a get; returns false if the job was cancelled.
+  virtual bool onData(const QByteArray &data) = 0;
   // The next block of a put: empty at the end; *ok false if the job was cancelled or failed.
   virtual QByteArray onReadData(bool *ok) = 0;
   virtual void onError(int code, const QString &message) = 0;
@@ -95,6 +96,7 @@ private:
   static jboolean java(bool b) { return b ? JNI_TRUE : JNI_FALSE; }
   static jlong java(qint64 v) { return v; }
   int finish(Receiver *r, jint rc);
+  static void releaseAtExit();
 
   JavaVM *m_vm = nullptr;
   JNIEnv *m_env = nullptr;

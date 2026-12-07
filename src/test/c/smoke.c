@@ -41,8 +41,9 @@ static void JNICALL stat_entry(JNIEnv *env, jclass c, jlong ctx, jstring name, j
 
 static void JNICALL total_size(JNIEnv *env, jclass c, jlong ctx, jlong size) { W(ctx)->total = size; }
 
-static void JNICALL data(JNIEnv *env, jclass c, jlong ctx, jbyteArray buf, jint len) {
+static jboolean JNICALL data(JNIEnv *env, jclass c, jlong ctx, jbyteArray buf, jint len) {
   W(ctx)->received += len;
+  return JNI_TRUE;
 }
 
 static void JNICALL error(JNIEnv *env, jclass c, jlong ctx, jint code, jstring message) {
@@ -113,7 +114,7 @@ int main(int argc, char **argv) {
     { "listEntry", "(JLjava/lang/String;JJJZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V", (void *) list_entry },
     { "statEntry", "(JLjava/lang/String;JJJZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V", (void *) stat_entry },
     { "totalSize", "(JJ)V", (void *) total_size },
-    { "data", "(J[BI)V", (void *) data },
+    { "data", "(J[BI)Z", (void *) data },
     { "error", "(JILjava/lang/String;)V", (void *) error },
   };
   if ((*env)->RegisterNatives(env, callbacks, natives, 5) != JNI_OK) return fail(env, "RegisterNatives");

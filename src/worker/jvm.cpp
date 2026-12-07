@@ -2,6 +2,7 @@
 
 #include <QElapsedTimer>
 #include <QLoggingCategory>
+#include <cstdlib>
 #include <dlfcn.h>
 
 Q_DECLARE_LOGGING_CATEGORY(KIO_M65)
@@ -49,10 +50,10 @@ void JNICALL native_statEntry(JNIEnv *env, jclass, jlong ctx, jstring name, jlon
 
 void JNICALL native_totalSize(JNIEnv *, jclass, jlong ctx, jlong size) { receiver(ctx)->onTotalSize(size); }
 
-void JNICALL native_data(JNIEnv *env, jclass, jlong ctx, jbyteArray buf, jint len) {
+jboolean JNICALL native_data(JNIEnv *env, jclass, jlong ctx, jbyteArray buf, jint len) {
   QByteArray d(len, Qt::Uninitialized);
   env->GetByteArrayRegion(buf, 0, len, reinterpret_cast<jbyte *>(d.data()));
-  receiver(ctx)->onData(d);
+  return receiver(ctx)->onData(d) ? JNI_TRUE : JNI_FALSE;
 }
 
 jbyteArray JNICALL native_readData(JNIEnv *env, jclass, jlong ctx) {
@@ -85,12 +86,23 @@ Jvm *Jvm::instance(QString *error, const QByteArray &protocol) {
     auto *j = new Jvm;
     if (j->start(&startError, protocol)) {
       jvm = j;
+      std::atexit(&Jvm::releaseAtExit);
     } else {
       delete j;
     }
   }
   if (!jvm) *error = startError;
   return jvm;
+}
+
+// KIO calls exit() when the connection to the application is gone, e.g. in data() in the middle
+// of a get: closes the session (else the MEGA65 waits for its watchdog, and nothing restores its
+// screen). On the VM's thread, from within the callback.
+void Jvm::releaseAtExit() {
+  JNIEnv *env = nullptr;
+  if (started->m_vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_21) != JNI_OK) return;  // another thread
+  env->CallStaticIntMethod(started->m_bridge, started->m_release, jlong(0));
+  if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
 // The installed libm65fs.so: in m65kio/ next to this plugin (kf6/kio/m65kio/libm65fs.so), so an
@@ -166,7 +178,7 @@ bool Jvm::start(QString *error, const QByteArray &protocol) {
     {const_cast<char *>("listEntry"), const_cast<char *>("(JLjava/lang/String;JJJZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V"), reinterpret_cast<void *>(native_listEntry)},
     {const_cast<char *>("statEntry"), const_cast<char *>("(JLjava/lang/String;JJJZLjava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V"), reinterpret_cast<void *>(native_statEntry)},
     {const_cast<char *>("totalSize"), const_cast<char *>("(JJ)V"), reinterpret_cast<void *>(native_totalSize)},
-    {const_cast<char *>("data"), const_cast<char *>("(J[BI)V"), reinterpret_cast<void *>(native_data)},
+    {const_cast<char *>("data"), const_cast<char *>("(J[BI)Z"), reinterpret_cast<void *>(native_data)},
     {const_cast<char *>("readData"), const_cast<char *>("(J)[B"), reinterpret_cast<void *>(native_readData)},
     {const_cast<char *>("error"), const_cast<char *>("(JILjava/lang/String;)V"), reinterpret_cast<void *>(native_error)},
   };

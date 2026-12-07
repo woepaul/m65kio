@@ -17,7 +17,8 @@ final class Callbacks {
 
   static native void totalSize(long ctx, long size);
 
-  static native void data(long ctx, byte[] buf, int len);
+  /** A block of a get; false if the job was cancelled. */
+  static native boolean data(long ctx, byte[] buf, int len);
 
   /** The next block of a put: empty at the end, null if the job was cancelled or failed. */
   static native byte[] readData(long ctx);
@@ -43,8 +44,8 @@ final class Callbacks {
     }
 
     @Override
-    public void data(byte[] buf, int len) {
-      Callbacks.data(ctx, buf, len);
+    public boolean data(byte[] buf, int len) {
+      return Callbacks.data(ctx, buf, len);
     }
 
     @Override

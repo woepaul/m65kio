@@ -205,7 +205,10 @@ private:
 
   void onTotalSize(qint64 size) override { totalSize(size); }
 
-  void onData(const QByteArray &d) override {
+  // False if the job was cancelled: KIO sends SIGTERM and kills the worker 5 s later, so the get
+  // must end by itself for the session to be closed.
+  bool onData(const QByteArray &d) override {
+    if (wasKilled()) return false;
     if (!m_mimeSent) {
       mimeType(QMimeDatabase().mimeTypeForFileNameAndData(m_name, d).name());
       m_mimeSent = true;
@@ -213,6 +216,7 @@ private:
     data(d);
     m_processed += d.size();
     processedSize(m_processed);
+    return !wasKilled();
   }
 
   QByteArray onReadData(bool *ok) override {

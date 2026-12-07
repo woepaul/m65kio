@@ -26,8 +26,8 @@ interface Sink {
   /** The size of the file a get sends. */
   void totalSize(long size);
 
-  /** A block of the file a get sends (the first {@code len} bytes of {@code buf}). */
-  void data(byte[] buf, int len);
+  /** A block of the file a get sends (the first {@code len} bytes of {@code buf}); false if the job was cancelled. */
+  boolean data(byte[] buf, int len);
 
   /** The next block of the file a put receives: empty at the end, null if the job was cancelled. */
   byte[] readData();

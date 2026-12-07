@@ -138,9 +138,10 @@ class OpsTest {
     }
 
     @Override
-    public void data(byte[] buf, int len) {
+    public boolean data(byte[] buf, int len) {
       data.write(buf, 0, len);
       blocks++;
+      return !cancelAtEnd;
     }
   }
 
@@ -245,6 +246,16 @@ class OpsTest {
     r2.cancelAtEnd = true;
     assertThrows(Ops.CancelledException.class, () -> ops().put("/GONE.TXT", false, -1, r2));
     assertFalse(exists("/GONE.TXT"));
+  }
+
+  @Test
+  void cancelledGetStops() throws IOException {
+    ops().put("/LONG.BIN", false, -1, new Recorder().send(new byte[3 * Ops.BLOCK]));
+    var r = new Recorder();
+    r.cancelAtEnd = true;
+    var e = assertThrows(Ops.CancelledException.class, () -> ops().get("/LONG.BIN", r));
+    assertEquals(Bridge.CANCELLED, Bridge.code(e));
+    assertEquals(1, r.blocks);
   }
 
   @Test

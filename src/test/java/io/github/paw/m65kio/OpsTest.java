@@ -249,6 +249,13 @@ class OpsTest {
   }
 
   @Test
+  void busyIsNotAReadError() {
+    var e = new io.github.paw.m65fs.transport.Mega65BusyException("busy");
+    assertEquals(Bridge.CANNOT_CONNECT, Bridge.code(e));
+    assertEquals("busy", Bridge.message(e));
+  }
+
+  @Test
   void cancelledGetStops() throws IOException {
     ops().put("/LONG.BIN", false, -1, new Recorder().send(new byte[3 * Ops.BLOCK]));
     var r = new Recorder();

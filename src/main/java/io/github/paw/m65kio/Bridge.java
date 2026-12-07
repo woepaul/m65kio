@@ -2,6 +2,7 @@ package io.github.paw.m65kio;
 
 import io.github.paw.m65fs.cbm.DiskFullException;
 import io.github.paw.m65fs.fat32.NoContiguousSpaceException;
+import io.github.paw.m65fs.transport.Mega65BusyException;
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryNotEmptyException;
@@ -156,6 +157,7 @@ public final class Bridge {
       case Ops.IsDirectoryException _ -> IS_DIRECTORY;
       case NotDirectoryException _ -> IS_FILE;
       case AccessDeniedException _ -> ACCESS_DENIED;
+      case Mega65BusyException _ -> CANNOT_CONNECT;
       case IOException _ -> CANNOT_READ;
       default -> INTERNAL;
     };

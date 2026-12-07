@@ -1,6 +1,7 @@
 package io.github.paw.m65kio;
 
 import io.github.paw.m65fs.nio.Mega65FileSystem;
+import io.github.paw.m65fs.transport.Mega65BusyException;
 import io.github.paw.m65fs.transport.Mega65Finder;
 import java.io.IOException;
 import java.net.URI;
@@ -59,6 +60,8 @@ interface CardSource {
       }
       try {
         return openAt(target, write);
+      } catch (Mega65BusyException e) {
+        throw e;  // it is there: no point in searching
       } catch (IOException e) {
         if (Mega65Finder.isExplicit(env)) {
           throw e;

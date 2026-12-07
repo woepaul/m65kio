@@ -1,29 +1,25 @@
 # Notes for m65kio: what is known already
 
 Collected 2026-11-28 from the m65fs work (releases 0.1 to 0.3.0), so a new session doesn't have
-to rediscover it. Paths are relative to `../m65fs`.
+to rediscover it; updated 2026-12-07 for the frame loop (m65fs branch `hyppo-loop`), which replaced
+the transfer helper. Older measurements were made with the helper. Paths are relative to `../m65fs`.
 
 ## Opening the card from Java
 
 ```java
 Map<String, Object> env = Map.of(
     "target", "fe80::…%enp5s0",   // the MEGA65's address (see "Needed from m65fs")
-    "quitOnClose", false,          // end with release: the helper keeps running, next open ~40 ms
     "readOnly", false);
 try (var fs = (Mega65FileSystem) FileSystems.newFileSystem(URI.create("mega65://auto/"), env)) {
   Files.list(fs.getPath("/GAMES"))...
 }
 ```
 
-- One open = one session with the transfer helper on the MEGA65. Opening with a helper that is
-  already running costs about 40 ms; without one, m65fs triggers the MEGA65 over Ethernet and
-  uploads the helper (about 0.5 s, the screen switches to the transfer screen).
-- `quitOnClose` defaults to `true` (the MEGA65 resets on close). The CLI uses `false`, so the
-  helper stays for the next command; m65kio should too.
-- Env options (README "Options"): `target`, `timeout` (3000 ms per request), `readAhead`,
-  `readOnly`, `zone` (FAT stores local times), `shadowMemoryLimit` (write buffer before it
-  spills to a temp file, 8 MiB), `force`, and since 0.3.0 `runningOnly` (only a running, free
-  helper, never trigger; used by tab completion; `runningTimeout`, 150 ms).
+- One open = one session with the frame loop on the MEGA65: the running program is paused (grey
+  border) until the file system is closed, then continues. Nothing is uploaded to stay, no reset.
+- Env options (m65fs `nio/Env.java`): `target`, `discoveryTimeout`, `readAhead`, `readOnly`, `zone`
+  (FAT stores local times), `shadowMemoryLimit` (write buffer before it spills to a temp file,
+  8 MiB), `formatEmptyImages`.
 - A second `newFileSystem` for the same URI while one is open throws
   `FileSystemAlreadyExistsException` (one registered file system per key).
 - Image files: `Mega65FileSystem.openImage(path, env)`; same code, no network.
@@ -36,8 +32,7 @@ try (var fs = (Mega65FileSystem) FileSystems.newFileSystem(URI.create("mega65://
   then a temp file) and writes it to the card **contiguously** when it is closed; files are
   never fragmented (some cores and the hypervisor can't use fragmented files). If there is no
   contiguous space, close fails (map to `ERR_DISK_FULL`) and an overwritten file keeps its old
-  content. Known gap: an interrupted copy to a *new* file leaves a 0-byte file (the directory
-  entry is created at open).
+  content. A new file's directory entry is written last: an interrupted copy leaves no file.
 - Progress of the real transfer happens at close: `Mega65FileSystem.bytesWritten()` /
   `bytesRead()` count the bytes on the wire (the CLI's progress, `tools/CopyLine.java`, polls
   them from a thread every 250 ms; the time-left estimate uses a 10 s rate window).
@@ -46,32 +41,23 @@ try (var fs = (Mega65FileSystem) FileSystems.newFileSystem(URI.create("mega65://
   `startSector()`; views `basic`, `dos`, `mega65`. Free space: `Mega65FileStore`
   (`getUsableSpace()`, `getTotalSpace()`); `Files.getFileStore(path)` or `fs.fileStore()`.
 - `Files.move` within the card works for files and directories (updates `..`).
-- `fs.showOnMega65(line, LineKind, replace)` prints a line on the MEGA65's transfer screen (the
-  CLI shows each command line there, e.g. `cp -v a m65:/`); m65kio could show
-  `dolphin: get /GAMES/x.d81`. `LineKind.COMMAND` for the command line.
+- `fs.showStatus(text, right)` shows a line in the top row of the MEGA65's screen while the program
+  is paused (see "Status line" below).
 - Working directory: the hypervisor keeps a working directory shared with BASIC (`m65.cd`,
   needs MEGA65 core development build 179+). KIO URLs are absolute; ignore it.
 
-## The helper's ownership model (decides the session strategy)
+## Sessions (decides the session strategy)
 
-The helper (`src/main/asm/helper/helper.a`, `HELPER_VERSION` 6) serves one session at a time,
-identified by the client's **IPv6 address**:
+- One session per MEGA65 on this computer, in any program: m65fs's `SessionLock` (a file lock in
+  `~/.cache/m65fs`). Opening waits up to 10 s for the session before it, then fails with
+  `Mega65BusyException` (its message is written for users; `Bridge.CANNOT_CONNECT`). m65kio does
+  not search for the MEGA65 again then (`CardSource.Machine`). Other computers are not covered.
+- While a session is open the program on the MEGA65 stands still and the m65 tools wait: never
+  hold one longer than a burst of operations (released after 1 s without commands).
+- The MEGA65's watchdog lets the program continue about 4 s after the last request, but only
+  closing the session restores its screen and SD state: a worker must never just exit.
 
-- Hello is answered with the version, or with **busy** (`Mega65BusyException`, `status()`):
-  - `1`: another session *of this computer* is running (e.g. an `m65.cp` in a terminal, or a
-    second KIO worker);
-  - `2`: a session of another computer is running;
-  - `3`: the idle helper is reserved for another computer (its last user), until `m65.reset`
-    there or RUN/STOP on the MEGA65.
-- A session that has been **silent for 5 s (IDLE_SECS)** can be taken over by the same
-  computer. A session ends with *release* (`quitOnClose` false) or *quit* (reset).
-- The CLI exits on busy (no waiting). For KIO: never hold a session longer than an operation
-  (or a few seconds idle), or every `m65.*` command gets "busy 1"; on busy 1, wait and retry
-  briefly; on 2/3, show the exception's message (it is written for users).
-- The transfer screen shows `reserved for <IPv6>` plus idle/busy, a green border when idle and
-  red when busy, and RUN/STOP quits to BASIC only when idle.
-
-## Timings (MEGA65 R6, wired, helper already running, 2026-11-28)
+## Timings (MEGA65 R6, wired, with the transfer helper, 2026-11-28)
 
 `m65.ls` (a whole process: start, session, lookup, list) on the user's card:
 `/` 46 ms, `/c64` 72 ms, `/c64/d64` 83 ms, depth 4 103 ms, depth 5 with 93 entries 128 ms.
@@ -82,15 +68,15 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
 
 ## Needed from m65fs (first steps)
 
-1. **Done (2026-11-28, `remotesd.Mega65Finder`, released in m65fs 0.4.0).** Was: **Finding the MEGA65 as library API.** The CLI's logic is in `tools/M65fs.java`
+1. **Done (2026-11-28, `transport.Mega65Finder`).** Was: **Finding the MEGA65 as library API.** The CLI's logic is in `tools/M65fs.java`
    (`machine()`, `discoverAndRemember()`, `targetCache()`), which is not exported: `M65_TARGET`;
    else the address remembered in `$XDG_CACHE_HOME/m65fs/target` (`~/.cache/m65fs/target`),
    used if it is on a wired interface and answers a quick check
-   (`RemoteSdSession.helperAnswers(target, 150 ms)` or `Etherload.answers(target, 300 ms)`);
+   (now `HyppoSession.answers(target, 150 ms)`);
    else `Mega65Locator.discover(3 s)` (waits for the beacon, sent once a second; prefers wired)
    and remember the result. Move this into the library (e.g. `transport`), keep the CLI using it,
    so m65kio and the CLI share the cache file.
-2. Wait-and-retry on busy 1: done in m65kio itself (`CardSource.Machine`, up to 10 s).
+2. Waiting while another session runs: done in m65fs (`SessionLock`, up to 10 s).
 3. **Done (m65fs "Unreleased"): streaming writes, `Mega65FileSystem.write(path, channel,
    size)`** (size -1: unknown), straight to the card as the data arrives; a failing source
    leaves the card unchanged.
@@ -133,14 +119,14 @@ start of the m65 binary itself is a few ms. Inside one long-lived process the ba
 ## KIO side
 
 - Worker = Qt plugin (`KIO::WorkerBase`, KF6) with JSON metadata (protocol `m65`,
-  `maxInstancesPerHost: 1` to keep Dolphin's parallel workers from fighting over the helper).
+  `maxInstancesPerHost: 1` to keep Dolphin's parallel workers from waiting for each other's sessions).
 - `kioclient ls m65:/`, `kioclient cat m65:/TYPEME` for testing without Dolphin; KIO workers
   run in `kioworker` processes started per request; logs with `QT_LOGGING_RULES` and
   `journalctl --user -f` (category `kf.kio.workers.m65`, e.g. "VM started ... in 1 ms").
 - First worker (2026-11-28): `kioclient ls m65:/` on the 16 GB release image 80 ms in all
   (kioworker start, VM 1 ms, image open, listing), `cat` of an 800 KB D81 73 ms, byte-identical
   to `m65.cp`. With HotSpot (`M65KIO_LIB`) the VM starts in 29 ms.
-- On the MEGA65 (R6, wired, helper running, 2026-11-28): `kioclient ls m65:/` 117 ms in all,
+- On the MEGA65 (R6, wired, with the transfer helper, 2026-11-28): `kioclient ls m65:/` 117 ms in all,
   of which the worker's `listDir` is 45 ms (as `m65.ls /`, 46 ms) and ~70 ms are kioclient and
   kioworker starting (per kioclient call; Dolphin keeps its worker). `cat` of MEGA65.ROM
   (128 KB) 245 ms (`m65.cp` 182 ms). Using the remembered address without
@@ -441,17 +427,12 @@ of extra data: KFileMetaData extractor output, for **local** files only
   0.12 s / 0.35 s. About 11 ms per image whatever the format (round trips: open the card file,
   read 1-3 sectors), against 0.09 s for `m65.ls` of the 68.
 
-## Lines on the transfer helper's screen (2026-12-01)
+## Status line on the MEGA65's screen (2026-12-07)
 
-The m65 tools show their command line in the helper's log (`Mega65FileSystem.showOnMega65`,
-`Request.Text`: 80 columns, a long line keeps `keep` leading characters and shows its end).
-The worker does the same: `Locator.show(command, args)` after the operation's `resolve` (so the
-session has the right mode), `CardLocator` sends `kio: COMMAND ARGS` (COMMAND kind, keep = up
-to the arguments). Left out: `stat` (Dolphin stats every path element on each folder change and
-drag event, dozens a second: log spam and a round trip each). An identical line is not repeated
-(Dolphin re-lists). `Bridge.run` marks the current operation's line red + " failed" on an error
-(`beginOperation`/`showFailed`: not a failing stat's predecessor, not a cancel). Checked by the
-user on the R6.
+`Locator.show(text, bytes)`, called by get, put, copy and delete after `resolve` (so the session
+has the right mode): `CardLocator` passes `kio: get NAME` to `Mega65FileSystem.showStatus`, with
+the percentage, or KB where the size is unknown (put, disk images). m65fs draws it after 0.3 s,
+twice a second, and restores the row when the session closes. Not for `stat` and `listDir`.
 
 ## Menu entries: outside and inside an image (2026-12-01)
 

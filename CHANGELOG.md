@@ -6,6 +6,7 @@ to run without one.
 
 ## Unreleased
 
+- **A busy MEGA65** (an m65 tool is copying) is reported after 10 s, without searching for it first.
 - **Cancelling a copy from or within the card ends it properly:** the session with the MEGA65 is closed at
   once, also when the application quits or crashes; before, the MEGA65's program waited seconds
   for its watchdog, and the status line stayed on its screen. A cancelled copy within the card leaves the target as it was.

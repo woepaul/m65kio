@@ -8,7 +8,7 @@ makes it callable from the C++ worker.
 Status (2026-11-28): spike done; the worker reads (`stat`, `listDir`, `get`; on images and the
 real MEGA65, browsed in Dolphin by the user) and writes (`put` streamed to the card, so Dolphin's progress is real, `mkdir`, `del`, `rename`,
 `setModificationTime`; tested on images and by the user in Dolphin on the MEGA65). Read
-`NOTES.md` first: m65fs API, the helper's ownership model, timings, native-image lessons and
+`NOTES.md` first: m65fs API, sessions, timings, native-image lessons and
 this machine's KF6 setup. The worker finds the MEGA65 like the m65 tools
 (`Mega65Finder` in m65fs; m65kio builds against the m65fs 0.4.0 release). Sessions are kept for a second between
 operations (KIO timeout special command). Inside disk images on the card
@@ -39,7 +39,7 @@ Dolphin ── KIO ── kioworker process
                     libm65fs.so (native-image --shared)   or   libjvm.so + m65fs.jar (HotSpot, for debugging)
                           │  m65Call(op, args, callbacks)
                           ▼
-                    m65fs: Mega65FileSystem (NIO), RemoteSdSession, helper on the MEGA65
+                    m65fs: Mega65FileSystem (NIO), HyppoSession, frame loop on the MEGA65
                           │  callbacks into the worker: JNI native methods (RegisterNatives)
                           ▼
                     shim functions: data(), listEntry(), statEntry(), dataReq(), error(), finished()
@@ -81,13 +81,11 @@ Dolphin ── KIO ── kioworker process
 ## Points to get right
 
 1. **Session per burst of operations**, closed after 1 s without commands (done), not one for
-   the worker's lifetime: an open session locks the helper, and every `m65.*` command in a
-   terminal would get "busy" while Dolphin shows the card. m65fs reuses the running helper, so
-   a new session costs about 40 ms.
+   the worker's lifetime: an open session pauses the program on the MEGA65, and every `m65.*`
+   command in a terminal would wait for it (10 s, then "busy") while Dolphin shows the card.
 2. **Several workers:** Dolphin starts workers in parallel (listing, copying, previews), i.e.
-   several sessions from the same computer, which the helper answers with "busy 1".
-   `maxInstancesPerHost: 1` in the protocol metadata; in the bridge, wait and retry briefly on
-   "busy, same computer" (the CLI exits instead); previews off for `m65:/` (no thumbnails
+   several sessions from the same computer; m65fs makes one wait for the other.
+   `maxInstancesPerHost: 1` in the protocol metadata; previews off for `m65:/` (no thumbnails
    reading every file over the network).
 3. **Progress when writing:** KIO counts the bytes handed to the worker; m65fs transfers on
    close. The bridge reports progress itself from the block counters
@@ -96,8 +94,8 @@ Dolphin ── KIO ── kioworker process
 4. **URLs:** `m65:/GAMES/...` without a host, using the remembered address (as the CLI; that
    logic has to move from m65fs's CLI into its library first, see `NOTES.md`); optional host
    for a specific MEGA65 later.
-5. **Interrupted jobs:** cancelling a copy in Dolphin = closing without commit; m65fs keeps
-   the old content of an overwritten file (new files: currently left empty, see m65fs notes).
+5. **Interrupted jobs** (done): cancelling a copy in Dolphin closes the session; m65fs keeps
+   the old content of an overwritten file and creates no new file.
 
 ## Spike first (the risky parts)
 

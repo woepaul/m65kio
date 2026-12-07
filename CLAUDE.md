@@ -3,7 +3,7 @@
 A KIO worker for `m65:/` URLs: the MEGA65's SD card in Dolphin (and every KDE program, and via
 kio-fuse every other program). The file system logic is **m65fs** (`../m65fs`, Java NIO
 provider, same author); this project is the bridge. Plan: `PLAN.md`. Facts already worked out
-(m65fs API, the helper's ownership model, timings, native-image lessons, this machine's KF6
+(m65fs API, sessions, timings, native-image lessons, this machine's KF6
 setup): **`NOTES.md`, read it before designing anything.**
 
 ## Working with the user

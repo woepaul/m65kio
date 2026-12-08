@@ -6,6 +6,11 @@ to run without one.
 
 ## Unreleased
 
+- **Remote mode is switched on automatically:** if the MEGA65 sends no beacon, m65kio types SHIFT+£
+  on it over Ethernet, as `m65.listen` does. Needs DIP switch 2 on, and a MEGA65 that was found
+  before. It takes about 10 s; a running program sees the key.
+- **A core without the run-and-continue trap no longer crashes** when `m65:/` is opened (m65fs);
+  the running program is still interrupted.
 - **A busy MEGA65** (an m65 tool is copying) is reported after 10 s, without searching for it first.
 - **Cancelling a copy from or within the card ends it properly:** the session with the MEGA65 is closed at
   once, also when the application quits or crashes; before, the MEGA65's program waited seconds

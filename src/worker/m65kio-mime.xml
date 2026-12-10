@@ -1,27 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Shorter names for Commodore disk images (shared-mime-info's "Commodore 1581 floppy disk
      image" is long for Dolphin's Type column; it also calls D64 a 1571). Installed to
-     <datadir>/mime/packages, which takes precedence over the system's definitions. -->
+     <datadir>/mime/packages, which takes precedence over the system's definitions. All
+     Commodore disk images get the floppy icon of "m65: Open ... disk image as folder" (the
+     system's is that of a program). -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-commodore-d64-disk">
     <comment>C1541 floppy image</comment>
     <glob pattern="*.d64"/>
+    <icon name="media-floppy"/>
   </mime-type>
   <mime-type type="application/x-commodore-d71-disk">
     <comment>C1571 floppy image</comment>
     <glob pattern="*.d71"/>
+    <icon name="media-floppy"/>
   </mime-type>
   <mime-type type="application/x-commodore-d81-disk">
     <comment>C1581 floppy image</comment>
     <glob pattern="*.d81"/>
+    <icon name="media-floppy"/>
   </mime-type>
   <mime-type type="application/x-commodore-d80-disk">
     <comment>C8050 floppy image</comment>
     <glob pattern="*.d80"/>
+    <icon name="media-floppy"/>
   </mime-type>
   <mime-type type="application/x-commodore-d82-disk">
     <comment>C8250 floppy image</comment>
     <glob pattern="*.d82"/>
+    <icon name="media-floppy"/>
+  </mime-type>
+  <!-- the other disk images (m65kio doesn't open these): only the icon -->
+  <mime-type type="application/x-commodore-d90-disk">
+    <icon name="media-floppy"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-g64-disk">
+    <icon name="media-floppy"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-g71-disk">
+    <icon name="media-floppy"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-x64-disk">
+    <icon name="media-floppy"/>
   </mime-type>
   <!-- Folders in disk images (the top level and D81 subfolders): the m65kio worker gives them
        this type, a kind of folder, so that "m65: Reorder entries" shows there only (the m65:

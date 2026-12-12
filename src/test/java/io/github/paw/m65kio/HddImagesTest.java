@@ -74,13 +74,16 @@ class HddImagesTest {
     var ops = new Ops(write -> Mega65FileSystem.openImage(card, Map.of("readOnly", !write)));
     String hdd = "/z486/hdd.img:";
 
-    // by content: the FAT16 image is a PC hard disk image (icon, menu entry), the FAT12 floppy not
+    // by content: the FAT16 image is a PC hard disk image, the FAT12 one a floppy (icon, menu entry)
     var listing = new OpsTest.Recorder();
     ops.listDir("/z486", listing);
     var mimes = new java.util.TreeMap<String, String>();
     listing.listed.forEach(e -> mimes.put(e.name(), String.valueOf(e.mime())));
     assertEquals(Ops.PC_HDD_IMAGE, mimes.get("hdd.img"));
-    assertEquals("null", mimes.get("dos-disk1.img"));
+    assertEquals(Ops.PC_FLOPPY_IMAGE, mimes.get("dos-disk1.img"));
+    ops.put("/z486/dos-disk1.img:/README.TXT", false, -1, new OpsTest.Recorder().send("floppy"));
+    assertEquals(List.of(".", "README.TXT"), names(ops, "/z486/dos-disk1.img:/"));
+    assertEquals("floppy", new String(get(ops, "/z486/dos-disk1.img:/README.TXT")));
 
     assertEquals(List.of("."), names(ops, hdd + "/"));
     ops.mkdir(hdd + "/Games and more");

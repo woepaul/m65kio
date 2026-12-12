@@ -12,7 +12,9 @@ to run without one.
   Read and written in place through m65fs, never copied as a whole; images nest (a D81 inside).
   Only real ones, by content (the first sector: FAT16 or FAT32, with or without a partition
   table), get the type "PC hard disk image", KDE's hard disk icon and the menu entry; other
-  `*.img` files, such as FAT12 floppies, stay as they were. Needs m65fs with FAT16 and in-place
+  `*.img` files stay as they were. PC floppy images (FAT12, such as the z486 core's
+  `dos-622-disk1.img`) likewise: the type "PC floppy image", the floppy icon, "m65: Open floppy
+  image as folder". Needs m65fs with FAT16 and in-place
   images (hyppo-loop).
 - **Remote mode is switched on automatically:** if the MEGA65 sends no beacon, m65kio types SHIFT+£
   on it over Ethernet, as `m65.listen` does. Needs DIP switch 2 on, and a MEGA65 that was found

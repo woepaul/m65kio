@@ -460,8 +460,11 @@ final class Ops {
     if (isPseudo(p)) {
       return "text/plain";
     }
-    if (!inImage(p) && a.isRegularFile() && isPcHddImage(p, a)) {
-      return PC_HDD_IMAGE;
+    if (!inImage(p) && a.isRegularFile()) {
+      var pc = pcImageType(p, a);
+      if (pc != null) {
+        return pc;
+      }
     }
     if (inImage(p) && a.isDirectory()) {
       return CBM_DIRECTORY;
@@ -485,17 +488,20 @@ final class Ops {
    */
   static final String PC_HDD_IMAGE = "application/x-pc-hdd-image";
 
+  /** PC floppy images (FAT12), which "m65: Open floppy image as folder" opens. */
+  static final String PC_FLOPPY_IMAGE = "application/x-pc-floppy-image";
+
   /** Partition types of a FAT16 or FAT32 first partition. */
   private static final java.util.Set<Integer> FAT_PARTITIONS = java.util.Set.of(0x04, 0x06, 0x0e, 0x0b, 0x0c);
 
   /**
-   * Whether a {@code *.img} or {@code *.hdd} file is a PC hard disk image, by its first sector (one
-   * sector read per such file on the card). FAT12 floppies and other images are not.
+   * The type of a {@code *.img} or {@code *.hdd} file that is a PC hard disk or floppy image, by
+   * its first sector (one sector read per such file on the card); null for other images.
    */
-  static boolean isPcHddImage(Path p, BasicFileAttributes a) {
+  static String pcImageType(Path p, BasicFileAttributes a) {
     var name = name(p).toLowerCase(java.util.Locale.ROOT);
     if (!(name.endsWith(".img") || name.endsWith(".hdd")) || a.size() < 512) {
-      return false;
+      return null;
     }
     var sector = java.nio.ByteBuffer.allocate(512);
     try (var ch = Files.newByteChannel(p)) {
@@ -503,19 +509,25 @@ final class Ops {
         // (the whole first sector)
       }
     } catch (IOException | RuntimeException e) {
-      return false;
+      return null;
     }
-    return isPcHddSector(sector.array());
+    return pcImageType(sector.array());
   }
 
-  /** The test of {@link #isPcHddImage} on a first sector (as the magic in {@code m65kio-mime.xml}). */
-  static boolean isPcHddSector(byte[] s) {
+  /**
+   * The test of {@link #pcImageType} on a first sector (as the magic in {@code m65kio-mime.xml}):
+   * a floppy first (its boot code could look like a partition table), else a hard disk, else null.
+   */
+  static String pcImageType(byte[] s) {
     if (s.length < 512 || (s[510] & 0xff) != 0x55 || (s[511] & 0xff) != 0xaa) {
-      return false;
+      return null;
     }
     var ascii = java.nio.charset.StandardCharsets.US_ASCII;
+    if (new String(s, 54, 5, ascii).equals("FAT12")) {
+      return PC_FLOPPY_IMAGE;
+    }
     return new String(s, 54, 5, ascii).equals("FAT16") || new String(s, 82, 5, ascii).equals("FAT32")
-        || FAT_PARTITIONS.contains(s[450] & 0xff);
+        || FAT_PARTITIONS.contains(s[450] & 0xff) ? PC_HDD_IMAGE : null;
   }
 
   /** A file's CBM type as {@code m65.ls -l} shows it ({@code PRG}, {@code SEQ<} locked, {@code PRG*} unclosed), else null. */

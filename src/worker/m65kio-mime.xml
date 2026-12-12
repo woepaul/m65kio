@@ -66,6 +66,22 @@
       </match>
     </magic>
   </mime-type>
+  <!-- PC floppy images (FAT12, no partition table; 360 KB to 2.88 MB), which "m65: Open floppy
+       image as folder" opens; by content as above, before the hard disk test (a floppy's boot
+       code could look like a partition table). DOS before 4.0 wrote no "FAT12": those keep the
+       system's type here (m65fs opens them all the same). -->
+  <mime-type type="application/x-pc-floppy-image">
+    <comment>PC floppy image</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <icon name="media-floppy"/>
+    <glob pattern="*.img" weight="49"/>
+    <glob pattern="*.hdd" weight="49"/>
+    <magic priority="61">
+      <match type="little16" value="0xaa55" offset="510">
+        <match type="string" value="FAT12" offset="54"/>
+      </match>
+    </magic>
+  </mime-type>
   <!-- Folders in disk images (the top level and D81 subfolders): the m65kio worker gives them
        this type, a kind of folder, so that "m65: Reorder entries" shows there only (the m65:
        protocol also has the card's folders, which a service menu can't otherwise tell apart). -->

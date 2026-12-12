@@ -53,9 +53,11 @@ target_link_libraries(m65kio-reorder PRIVATE KF6::KIOCore Qt6::Widgets)
 install(TARGETS m65kio-reorder DESTINATION "${KDE_INSTALL_LIBEXECDIR}")
 set(M65KIO_OPEN_IMAGE "${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_LIBEXECDIR}/m65kio-open-image")
 # PC hard disk images (*.img, *.hdd)
-configure_file(src/worker/m65kio-open-hdd.desktop.in m65kio-open-hdd.desktop @ONLY)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/m65kio-open-hdd.desktop" DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
-  PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)  # (KDE runs only executable ones)
+foreach(PC hdd floppy)  # PC hard disk and floppy images (*.img, *.hdd)
+  configure_file(src/worker/m65kio-open-${PC}.desktop.in m65kio-open-${PC}.desktop @ONLY)
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/m65kio-open-${PC}.desktop" DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)  # (KDE runs only executable ones)
+endforeach()
 foreach(FORMAT d64 d71 d81 d80 d82)  # one entry per format, so the label names it
   configure_file(src/worker/m65kio-open-image.desktop.in m65kio-open-${FORMAT}.desktop @ONLY)
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/m65kio-open-${FORMAT}.desktop" DESTINATION "${KDE_INSTALL_DATADIR}/kio/servicemenus"

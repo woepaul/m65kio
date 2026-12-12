@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Service
+# Only FAT12 floppy images, by content (m65kio-mime.xml), not every *.img
+MimeType=application/x-pc-floppy-image;
+X-KDE-Protocols=m65,file
+X-KDE-Priority=TopLevel
+Actions=openFloppyAsFolder
+
+# Opens a PC floppy image (FAT12, such as the z486 core's dos-622-disk1.img) as a folder: on the
+# MEGA65's card as m65:/.../disk1.img:/, on this computer as hdd:/.../disk1.img (the protocol of
+# PC disk images; m65kio-open-image does the mapping). Read and written in place.
+[Desktop Action openFloppyAsFolder]
+Name=m65: Open floppy image as folder
+Icon=media-floppy
+Exec=@M65KIO_OPEN_IMAGE@ %u

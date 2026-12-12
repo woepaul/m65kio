@@ -6,6 +6,14 @@ to run without one.
 
 ## Unreleased
 
+- **PC hard disk images** (`*.img`, `*.hdd`, FAT16 or FAT32, such as the z486 core's 2 GB
+  `hdd.img`): right-click, "m65: Open hard disk image as folder", on the card
+  (`m65:/z486/hdd.img:/`) and on this computer (the new protocol `hdd:`, `hdd:/home/you/hdd.img`).
+  Read and written in place through m65fs, never copied as a whole; images nest (a D81 inside).
+  Only real ones, by content (the first sector: FAT16 or FAT32, with or without a partition
+  table), get the type "PC hard disk image", KDE's hard disk icon and the menu entry; other
+  `*.img` files, such as FAT12 floppies, stay as they were. Needs m65fs with FAT16 and in-place
+  images (hyppo-loop).
 - **Remote mode is switched on automatically:** if the MEGA65 sends no beacon, m65kio types SHIFT+£
   on it over Ethernet, as `m65.listen` does. Needs DIP switch 2 on, and a MEGA65 that was found
   before. It takes about 10 s; a running program sees the key.

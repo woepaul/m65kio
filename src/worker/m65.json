@@ -132,6 +132,26 @@
             "deleting": true,
             "moving": true,
             "determineMimetypeFromExtension": true
+        },
+        "hdd": {
+            "protocol": "hdd",
+            "Class": ":local",
+            "Icon": "drive-harddisk",
+            "input": "filesystem",
+            "output": "filesystem",
+            "listing": [
+                "Name",
+                "Type",
+                "Size",
+                "Date",
+                "Access"
+            ],
+            "reading": true,
+            "writing": true,
+            "makedir": true,
+            "deleting": true,
+            "moving": true,
+            "determineMimetypeFromExtension": true
         }
     }
 }

@@ -304,7 +304,7 @@ final class Ops {
       }
       return;
     }
-    boolean intoImage = !locator.fileSystemKey(normalize(to)).isEmpty();  // ("" is the card)
+    boolean intoImage = locator.intoSmallImage(normalize(to));
     if (intoImage && Files.size(src) > MAX_IMAGE_FILE) {
       throw new io.github.paw.m65fs.cbm.DiskFullException(from + " is too large for a disk image");
     }
@@ -460,6 +460,9 @@ final class Ops {
     if (isPseudo(p)) {
       return "text/plain";
     }
+    if (!inImage(p) && a.isRegularFile() && isPcHddImage(p, a)) {
+      return PC_HDD_IMAGE;
+    }
     if (inImage(p) && a.isDirectory()) {
       return CBM_DIRECTORY;
     }
@@ -474,6 +477,45 @@ final class Ops {
       }
     }
     return null;
+  }
+
+  /**
+   * PC hard disk images (FAT16 or FAT32, with or without an MBR), which "m65: Open hard disk image
+   * as folder" opens; {@code m65kio-mime.xml} gives local files this type by the same test.
+   */
+  static final String PC_HDD_IMAGE = "application/x-pc-hdd-image";
+
+  /** Partition types of a FAT16 or FAT32 first partition. */
+  private static final java.util.Set<Integer> FAT_PARTITIONS = java.util.Set.of(0x04, 0x06, 0x0e, 0x0b, 0x0c);
+
+  /**
+   * Whether a {@code *.img} or {@code *.hdd} file is a PC hard disk image, by its first sector (one
+   * sector read per such file on the card). FAT12 floppies and other images are not.
+   */
+  static boolean isPcHddImage(Path p, BasicFileAttributes a) {
+    var name = name(p).toLowerCase(java.util.Locale.ROOT);
+    if (!(name.endsWith(".img") || name.endsWith(".hdd")) || a.size() < 512) {
+      return false;
+    }
+    var sector = java.nio.ByteBuffer.allocate(512);
+    try (var ch = Files.newByteChannel(p)) {
+      while (sector.hasRemaining() && ch.read(sector) > 0) {
+        // (the whole first sector)
+      }
+    } catch (IOException | RuntimeException e) {
+      return false;
+    }
+    return isPcHddSector(sector.array());
+  }
+
+  /** The test of {@link #isPcHddImage} on a first sector (as the magic in {@code m65kio-mime.xml}). */
+  static boolean isPcHddSector(byte[] s) {
+    if (s.length < 512 || (s[510] & 0xff) != 0x55 || (s[511] & 0xff) != 0xaa) {
+      return false;
+    }
+    var ascii = java.nio.charset.StandardCharsets.US_ASCII;
+    return new String(s, 54, 5, ascii).equals("FAT16") || new String(s, 82, 5, ascii).equals("FAT32")
+        || FAT_PARTITIONS.contains(s[450] & 0xff);
   }
 
   /** A file's CBM type as {@code m65.ls -l} shows it ({@code PRG}, {@code SEQ<} locked, {@code PRG*} unclosed), else null. */

@@ -30,7 +30,7 @@ background.
 ├── .local/
 │   ├── lib64/plugins/kf6/
 │   │   ├── kio/
-│   │   │   ├── kio_m65.so                         # KIO worker: m65:, d64: … d82: (C++)
+│   │   │   ├── kio_m65.so                         # KIO worker: m65:, d64: … d82:, hdd: (C++)
 │   │   │   └── m65kio/
 │   │   │       └── libm65fs.so                    # m65fs as a GraalVM native image (~20 MB)
 │   │   └── kfilemetadata/
@@ -47,12 +47,13 @@ background.
 │       │   ├── m65kio-open-d81.desktop
 │       │   ├── m65kio-open-d80.desktop
 │       │   ├── m65kio-open-d82.desktop
+│       │   ├── m65kio-open-hdd.desktop            # PC hard disk images (*.img, *.hdd)
 │       │   ├── m65kio-image-folder.desktop        # disk name, reorder: images on the card
 │       │   ├── m65kio-image-folder-local.desktop  # the same for images on this computer
 │       │   ├── m65kio-edit-basic.desktop
 │       │   └── m65kio-edit-text.desktop
 │       ├── mime/packages/
-│       │   └── m65kio-mime.xml                    # MIME types D64 … D82 ("C1581 floppy image")
+│       │   └── m65kio-mime.xml                    # MIME types D64 … D82 ("C1581 floppy image"), icons
 │       └── m65kio/
 │           ├── installed-files                    # the list of installed files, for uninstall.sh
 │           └── uninstall.sh

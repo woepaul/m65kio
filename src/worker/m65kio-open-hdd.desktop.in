@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Service
+# Only FAT16/FAT32 hard disk images, by content (m65kio-mime.xml), not every *.img
+MimeType=application/x-pc-hdd-image;
+X-KDE-Protocols=m65,file
+X-KDE-Priority=TopLevel
+Actions=openHddAsFolder
+
+# Opens a PC hard disk image (FAT16 or FAT32, such as the z486 core's hdd.img) as a folder: on
+# the MEGA65's card as m65:/.../hdd.img:/, on this computer as hdd:/.../hdd.img (m65kio-open-image
+# does the mapping). The image is read and written in place, never copied as a whole.
+[Desktop Action openHddAsFolder]
+Name=m65: Open hard disk image as folder
+Icon=drive-harddisk
+Exec=@M65KIO_OPEN_IMAGE@ %u

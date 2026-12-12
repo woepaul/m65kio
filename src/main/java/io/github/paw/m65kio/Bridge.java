@@ -110,7 +110,7 @@ public final class Bridge {
    */
   private static Ops OPS = new Ops(CardSource.fromEnvironment());
 
-  /** Chooses the protocol this worker process serves: {@code m65}, or {@code d64} ... {@code d82}. */
+  /** Chooses the protocol this worker process serves: {@code m65}, {@code d64} ... {@code d82}, or {@code hdd}. */
   public static void setProtocol(String protocol) {
     OPS.release();
     OPS = protocol.equalsIgnoreCase("m65") ? new Ops(CardSource.fromEnvironment())

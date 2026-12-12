@@ -23,6 +23,12 @@ The file system logic is [m65fs](https://github.com/woepaul/m65fs) (Java), the s
 - **Disk images on this computer too:** the same menu entry opens a local `.d64`, `.d71`,
   `.d81`, `.d80` or `.d82` as a folder (`d81:/home/you/game.d81`), with the same reading and
   writing, no MEGA65 needed.
+- **PC hard disk images:** right-click a `.img` or `.hdd` file (FAT16 or FAT32, such as the z486
+  core's `m65:/z486/hdd.img`), "m65: Open hard disk image as folder": browse, open, copy in and
+  out, new folders, rename, delete, on the card and on this computer (`hdd:/home/you/hdd.img`).
+  The image is read and written in place, never copied as a whole, so a 2 GB image opens in a
+  fraction of a second. A D81 inside opens too. Only real hard disk images get the hard disk
+  icon and the entry (by content: FAT16 or FAT32 in the first sector); floppy `.img` files don't.
 - **Disk name and blocks free:** a disk image's name, ID and DOS type and its blocks free, as
   `DIR` shows them. On this computer in Dolphin's tooltip and Information panel when you hover
   an image (`Title: my games | mg | 3d`, `Description: 3160 blocks free`; KDE's file metadata,

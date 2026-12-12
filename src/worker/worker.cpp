@@ -18,7 +18,7 @@ using KIO::WorkerResult;
 
 class M65Worker : public KIO::WorkerBase, private m65kio::Receiver {
 public:
-  // protocol: m65 (the card), or d64, d71, d81, d80, d82 (disk images on this computer)
+  // protocol: m65 (the card), or d64, d71, d81, d80, d82, hdd (disk images on this computer)
   M65Worker(const QByteArray &protocol, const QByteArray &pool, const QByteArray &app)
       : WorkerBase(protocol, pool, app), m_protocol(protocol) {}
 

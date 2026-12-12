@@ -43,6 +43,29 @@
   <mime-type type="application/x-commodore-x64-disk">
     <icon name="media-floppy"/>
   </mime-type>
+  <!-- PC hard disk images that m65kio opens ("m65: Open hard disk image as folder"): FAT16 or
+       FAT32, with an MBR (the first partition's type) or without one. Chosen by content, not by
+       name: a sub-class of the system's raw disk image (*.img), as its floppy types are, so other
+       *.img files (FAT12 floppies, ISO-like images) keep their own type and icon. On the card the
+       worker gives this type by the same test (Ops.java). -->
+  <mime-type type="application/x-pc-hdd-image">
+    <comment>PC hard disk image</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <icon name="drive-harddisk"/>
+    <glob pattern="*.img" weight="49"/>
+    <glob pattern="*.hdd" weight="49"/>
+    <magic priority="60">
+      <match type="little16" value="0xaa55" offset="510">
+        <match type="string" value="FAT16" offset="54"/>
+        <match type="string" value="FAT32" offset="82"/>
+        <match type="byte" value="0x04" offset="450"/>
+        <match type="byte" value="0x06" offset="450"/>
+        <match type="byte" value="0x0e" offset="450"/>
+        <match type="byte" value="0x0b" offset="450"/>
+        <match type="byte" value="0x0c" offset="450"/>
+      </match>
+    </magic>
+  </mime-type>
   <!-- Folders in disk images (the top level and D81 subfolders): the m65kio worker gives them
        this type, a kind of folder, so that "m65: Reorder entries" shows there only (the m65:
        protocol also has the card's folders, which a service menu can't otherwise tell apart). -->

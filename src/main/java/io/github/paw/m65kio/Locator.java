@@ -6,7 +6,7 @@ import java.nio.file.Path;
 /**
  * Where the paths of a protocol lead: {@link CardLocator} for {@code m65:} (the card, and disk
  * images on it), {@link LocalImages} for {@code d64:}, {@code d71:}, {@code d81:}, {@code d80:},
- * {@code d82:} (disk images on this computer). Keeps what it opened until {@link #release()}.
+ * {@code d82:}, {@code hdd:} (disk images on this computer). Keeps what it opened until {@link #release()}.
  */
 interface Locator {
 
@@ -15,6 +15,11 @@ interface Locator {
 
   /** Which file system a path is on: paths with equal keys can be copied and moved with {@code Files}. */
   String fileSystemKey(String path) throws IOException;
+
+  /** Whether a path leads into a Commodore disk image, where files are at most {@code Ops.MAX_IMAGE_FILE}. */
+  default boolean intoSmallImage(String path) throws IOException {
+    return !fileSystemKey(path).isEmpty();
+  }
 
   /** Closes what is open (writes the changes of a disk image). */
   void release();

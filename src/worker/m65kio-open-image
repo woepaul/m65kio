@@ -4,6 +4,7 @@
 #   m65:/GAMES/x.d81           -> m65:/GAMES/x.d81:    (on the MEGA65's card; no slash at the end:
 #                                 Dolphin's menus for the folder need the URL as KIO's lister keeps it)
 #   /home/you/x.d81, file://…  -> d81:/home/you/x.d81  (on this computer; d64: … d82: likewise)
+#   /home/you/hdd.img          -> hdd:/home/you/hdd.img (a PC hard disk image, *.img or *.hdd)
 # M65KIO_DOLPHIN: the program to run instead of dolphin (for tests).
 dolphin=${M65KIO_DOLPHIN:-dolphin}
 url=$1
@@ -24,5 +25,6 @@ esac
 ext=$(printf '%s' "${path##*.}" | tr 'A-Z' 'a-z')
 case $ext in
   d64|d71|d81|d80|d82) show "$ext:$path" ;;
+  img|hdd) show "hdd:$path" ;;
   *) echo "m65kio-open-image: not a disk image: $url" >&2; exit 1 ;;
 esac

@@ -1,10 +1,11 @@
 package io.github.paw.m65kio;
 
 import io.github.paw.m65fs.cbm.EmptyImage;
-import io.github.paw.m65fs.cbm.nio.CbmFileSystem;
 import io.github.paw.m65fs.cbm.nio.CbmFileSystemProvider;
 import io.github.paw.m65fs.cbm.nio.ImagePath;
+import io.github.paw.m65fs.nio.Mega65FileSystem;
 import java.io.IOException;
+import java.nio.file.FileSystem;
 import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,11 +23,18 @@ import java.util.Map;
  * {@code file:}). The image last used stays open until {@link #release()}; its changes are
  * written to the file then. A local file whose name is no disk image's ({@code d81:/home/x.prg}) is
  * the file itself, so that its text views work ({@code d81:/home/x.prg.__BASIC__}).
+ *
+ * <p>{@code hdd:} paths: PC hard disk images ({@code *.img}, {@code *.hdd}, FAT16 or FAT32, such
+ * as the z486 core's), {@code hdd:/home/x.img/GAMES}, opened by "m65: Open hard disk image as
+ * folder" through m65fs's FAT code, read and written in place (never copied as a whole).
  */
 final class LocalImages implements Locator {
 
-  private final CbmFileSystemProvider provider;
-  private CbmFileSystem image;
+  /** The KIO protocol whose paths lead into PC hard disk images. */
+  static final String HDD = "hdd";
+
+  private final CbmFileSystemProvider provider;  // (null for hdd:)
+  private FileSystem image;
   private Path imageFile;
   private boolean imageWritable;
   /** The image file's time and size when opened or last written here: another changed it if they differ. */
@@ -40,7 +48,7 @@ final class LocalImages implements Locator {
 
   /** @param protocol the KIO protocol, the scheme of m65fs's provider ({@code d81} ...) */
   LocalImages(String protocol) {
-    this.provider = FileSystemProvider.installedProviders().stream()
+    this.provider = protocol.equalsIgnoreCase(HDD) ? null : FileSystemProvider.installedProviders().stream()
         .filter(p -> p instanceof CbmFileSystemProvider && p.getScheme().equalsIgnoreCase(protocol))
         .map(p -> (CbmFileSystemProvider) p)
         .findFirst()
@@ -50,10 +58,17 @@ final class LocalImages implements Locator {
   /** The image file and the path inside it. */
   private record Split(Path image, String inner) {}
 
+  private static final java.util.regex.Pattern HDD_COLON = java.util.regex.Pattern.compile("(?i)^(.*\\.(?:img|hdd)):(.*)$");
+
   private static Split split(String path) throws IOException {
     var withColon = ImagePath.of(path);
     if (withColon.isPresent()) {
       return new Split(Path.of(withColon.get().image()), withColon.get().innerPath());
+    }
+    var hdd = HDD_COLON.matcher(path);  // /home/x.img:/GAMES
+    if (hdd.matches()) {
+      var inner = hdd.group(2);
+      return new Split(Path.of(hdd.group(1)), inner.startsWith("/") ? inner : "/" + inner);
     }
     var p = Path.of(path).toAbsolutePath().normalize();
     for (int n = 1; n <= p.getNameCount(); n++) {
@@ -73,7 +88,7 @@ final class LocalImages implements Locator {
   public Path resolve(String path, boolean write) throws IOException {
     var s = split(path);
     var file = s.image().toRealPath();
-    if (s.inner().equals("/") && EmptyImage.formatFor(file.getFileName().toString()).isEmpty()) {
+    if (s.inner().equals("/") && !isImageName(file.getFileName().toString())) {
       // a plain local file (no disk image name), e.g. d81:/home/x.prg for the text views of
       // local programs and SEQ files: d81:/home/x.prg.__BASIC__ ("m65: Edit as BASIC text")
       return file;
@@ -82,17 +97,36 @@ final class LocalImages implements Locator {
     // or this worker's own last write, which costs a reread of a local file)
     if (image == null || !file.equals(imageFile) || (write && !imageWritable) || !Stamp.of(file).equals(imageStamp)) {
       release();
-      formatIfEmpty(file);
-      try {
-        image = provider.newFileSystem(file, Map.of("readOnly", !write));
-      } catch (UnsupportedOperationException e) {
-        throw new IOException(file + ": not a " + provider.getScheme() + " disk image (" + e.getMessage() + ")", e);
+      if (provider == null) {
+        image = Mega65FileSystem.openImage(file, Map.of("readOnly", !write));
+      } else {
+        formatIfEmpty(file);
+        try {
+          image = provider.newFileSystem(file, Map.of("readOnly", !write));
+        } catch (UnsupportedOperationException e) {
+          throw new IOException(file + ": not a " + provider.getScheme() + " disk image (" + e.getMessage() + ")", e);
+        }
       }
       imageFile = file;
       imageWritable = write;
       imageStamp = Stamp.of(file);
     }
     return image.getPath(s.inner());
+  }
+
+  /** Whether a file name is that of an image this protocol opens. */
+  private boolean isImageName(String name) {
+    if (provider == null) {
+      var n = name.toLowerCase(java.util.Locale.ROOT);
+      return n.endsWith(".img") || n.endsWith(".hdd");
+    }
+    return EmptyImage.formatFor(name).isPresent();
+  }
+
+  /** Commodore disk images only: their files are small. */
+  @Override
+  public boolean intoSmallImage(String path) throws IOException {
+    return provider != null && !fileSystemKey(path).isEmpty();
   }
 
   /**

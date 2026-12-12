@@ -6,6 +6,10 @@ to run without one.
 
 ## Unreleased
 
+- **Writing into a disk image on the card is much faster:** D64/D71/D81 images there are written
+  in place through m65fs, only the blocks a change touches: copying a 2 KB file into a D81 takes
+  0.13 s, 100 KB 0.27 s (before, each burst of changes wrote the whole 800 KB image back:
+  1.6 s). `M65_IN_PLACE=0` in the worker's environment brings back the old way.
 - **PC hard disk images** (`*.img`, `*.hdd`, FAT16 or FAT32, such as the z486 core's 2 GB
   `hdd.img`): right-click, "m65: Open hard disk image as folder", on the card
   (`m65:/z486/hdd.img:/`) and on this computer (the new protocol `hdd:`, `hdd:/home/you/hdd.img`).

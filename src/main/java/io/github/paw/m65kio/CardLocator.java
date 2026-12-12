@@ -26,14 +26,21 @@ import java.util.regex.Pattern;
  * a burst of operations (Dolphin stats the whole path on every drag event, KIO copies or deletes
  * a folder file by file) shares one session. The disk images last used (up to {@link
  * #MAX_IMAGES}, so copying from one image into another doesn't swap them for every file) stay
- * open with it: a changed image is written back to the card when it is closed, so once per
- * burst, not once per file.
+ * open with it. A Commodore disk image is written in place (only the blocks a change touches,
+ * when it is closed); with {@code M65_IN_PLACE=0} as a copy written back whole, once per burst.
  */
 final class CardLocator implements Locator {
 
   private final CardSource source;
   private Mega65FileSystem session;
   private boolean writable;
+
+  /**
+   * Whether Commodore disk images on the card are opened in place ({@link
+   * Mega65FileSystem#openInPlace}): {@code M65_IN_PLACE=0} chooses the copy in memory written
+   * back whole on close (meant to become a setting).
+   */
+  static final boolean IMAGES_IN_PLACE = !"0".equals(System.getenv("M65_IN_PLACE"));
 
   /** How many disk images stay open at once: a copy's source and its target. */
   static final int MAX_IMAGES = 2;
@@ -185,7 +192,12 @@ final class CardLocator implements Locator {
         var fs = ((Mega65FileSystem) file.getFileSystem()).openImage(file, !write);
         open = new OpenImage(fs, write);
       } else {
-        var channel = write ? Files.newByteChannel(file, StandardOpenOption.READ, StandardOpenOption.WRITE)
+        // in place (a change writes only the blocks it touches), else, the way before, a copy in
+        // memory written back whole when the image is closed; an empty file (it becomes a
+        // formatted image) always so
+        var channel = IMAGES_IN_PLACE && file.getFileSystem() instanceof Mega65FileSystem fs && Files.size(file) > 0
+            ? fs.openInPlace(file, !write)
+            : write ? Files.newByteChannel(file, StandardOpenOption.READ, StandardOpenOption.WRITE)
             : Files.newByteChannel(file, StandardOpenOption.READ);
         try {
           open = new OpenImage(CbmFileSystemProvider.newFileSystem(channel, Map.of("readOnly", !write)), write);

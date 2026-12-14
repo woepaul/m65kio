@@ -41,9 +41,6 @@ to run without one.
   `dos-622-disk1.img`) likewise: the type "PC floppy image", the floppy icon, "m65: Open floppy
   image as folder". Needs m65fs with FAT16 and in-place
   images (hyppo-loop).
-- **Remote mode is switched on automatically:** if the MEGA65 sends no beacon, m65kio types SHIFT+£
-  on it over Ethernet, as `m65.listen` does. Needs DIP switch 2 on, and a MEGA65 that was found
-  before. It takes about 10 s; a running program sees the key.
 - **A core without the run-and-continue trap no longer crashes** when `m65:/` is opened (m65fs);
   the running program is still interrupted.
 - **A busy MEGA65** (an m65 tool is copying) is reported after 10 s, without searching for it first.

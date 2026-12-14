@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.paw.m65fs.launch.RemoteMode;
 import io.github.paw.m65fs.nio.Mega65FileSystem;
 import io.github.paw.m65fs.transport.Mega65BusyException;
 import java.io.IOException;
@@ -24,7 +23,6 @@ class MachineTest {
     String explicit;
     String remembered = "a";
     boolean on = true;
-    boolean dip2 = true;
     boolean noTrap;
     IOException openFails;
     long now;
@@ -33,7 +31,6 @@ class MachineTest {
     @Override public Optional<String> remembered() { return Optional.ofNullable(remembered); }
     @Override public boolean answers(String t) { log.add("answers"); return on && !noTrap; }
     @Override public long nanoTime() { return now; }
-    @Override public void awaitStart() { log.add("wait"); }
 
     @Override public String discover() throws IOException {
       log.add("discover");
@@ -43,14 +40,6 @@ class MachineTest {
       return remembered = "a";
     }
 
-    @Override public RemoteMode.Result switchOn(String t) {
-      log.add("switchOn");
-      if (on) {
-        return RemoteMode.Result.WAS_ON;
-      }
-      on = dip2;
-      return on ? RemoteMode.Result.SWITCHED_ON : RemoteMode.Result.OFF;
-    }
 
     @Override public Mega65FileSystem open(String t, Map<String, Object> o) throws IOException {
       log.add("open " + t);
@@ -85,32 +74,22 @@ class MachineTest {
   }
 
   @Test
-  void switchedOnAtTheFirstOperation() throws IOException {
-    net.on = false;
-    open();
-    assertEquals(List.of("answers", "switchOn", "wait", "discover", "open a"), net.take());
+  void remoteModeOffIsNotSwitchedOn() {
+    net.on = false;               // no SHIFT+£: it would toggle every MEGA65 on the network
+    assertThrows(IOException.class, this::open);
+    assertEquals(List.of("answers", "discover"), net.take());
   }
 
   @Test
-  void switchedOnAfterAReset() throws IOException {
+  void foundAgainAfterARemoteModeOff() throws IOException {
     open();
     net.take();
     net.on = false;
+    assertThrows(IOException.class, this::open);
+    assertEquals(List.of("open a", "discover"), net.take());
+    net.on = true;                // switched on by hand
     open();
-    assertEquals(List.of("open a", "switchOn", "wait", "discover", "open a"), net.take());
-  }
-
-  @Test
-  void switchedOffMega65IsNotTypedOnAllTheTime() {
-    net.on = false;
-    net.dip2 = false;
-    assertThrows(IOException.class, this::open);
-    assertEquals(List.of("answers", "switchOn", "discover"), net.take());
-    assertThrows(IOException.class, this::open);
-    assertEquals(List.of("answers", "discover"), net.take());
-    net.now += Machine.RETRY.toNanos();
-    assertThrows(IOException.class, this::open);
-    assertEquals(List.of("answers", "switchOn", "discover"), net.take());
+    assertEquals(List.of("open a"), net.take());
   }
 
   @Test

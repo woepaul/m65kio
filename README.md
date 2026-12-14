@@ -89,8 +89,8 @@ from source (below).
 
 - KDE Plasma 6 / KDE Frameworks 6 (Dolphin, KIO).
 - A MEGA65 on the local network, wired, with remote mode on (DIP switch 2, or SHIFT+£ after
-  every reset), as for the m65 tools. With DIP switch 2 on, m65kio types
-  SHIFT+£ itself if remote mode is off (once it has found the MEGA65 a first time). See the
+  every reset, or `m65.listen`), as for the m65 tools. m65kio doesn't switch it on itself:
+  SHIFT+£ over the network would reach every MEGA65 there and switch the others off. See the
   [m65fs README](https://github.com/woepaul/m65fs#what-you-need).
 
 ## Install a release
@@ -175,8 +175,7 @@ browsing goes on at a URL with its MAC address as host: Dolphin shows
 means this one MEGA65. With several MEGA65s on one network, switch all but one off, open
 `m65:/`, bookmark, and do the same for the next. Each MEGA65 gets its own worker, so both can be
 busy at once. (`m65.discover` prints the MAC address too.) Only browsing is redirected: a copy
-or `kioclient cat` to an `m65:/` path works on the MEGA65 found, as before. Through
-`m65://MAC/`, remote mode is switched on automatically only after the MEGA65 was found once.
+or `kioclient cat` to an `m65:/` path works on the MEGA65 found, as before.
 
 Environment variables (as for the m65 tools):
 

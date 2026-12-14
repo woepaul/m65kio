@@ -1,18 +1,14 @@
 package io.github.paw.m65kio;
 
 import io.github.paw.m65fs.hyppo.HyppoSession;
-import io.github.paw.m65fs.launch.RemoteMode;
 import io.github.paw.m65fs.nio.Mega65FileSystem;
 import io.github.paw.m65fs.transport.Mega65BusyException;
 import io.github.paw.m65fs.transport.Mega65Finder;
 import io.github.paw.m65fs.transport.Mega65Locator;
 import io.github.paw.m65fs.transport.Target;
 import java.io.IOException;
-import java.io.InterruptedIOException;
 import java.net.URI;
-import java.nio.channels.FileChannel;
 import java.nio.file.FileSystems;
-import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -24,9 +20,9 @@ import java.util.Optional;
  * While another session of this computer runs (an m65 tool, another worker), m65fs makes opening
  * wait for it (up to 10 s).
  *
- * <p>Searching switches the MEGA65's remote mode on if no beacon is heard, as {@code m65.listen}
- * does (SHIFT+£, needs DIP switch 2 on and an address remembered from before). Not with {@code
- * M65_TARGET}.
+ * <p>Remote mode is never switched on from here: SHIFT+£ over the network reaches every MEGA65 on
+ * it and toggles each one, so waking one would switch the others off. Use DIP switch 2, SHIFT+£
+ * on the machine, or {@code m65.listen}.
  */
 final class Machine {
 
@@ -44,24 +40,13 @@ final class Machine {
     /** Waits for the beacon and remembers the address. */
     String discover() throws IOException;
 
-    /** Switches remote mode on unless it is; one process at a time, since SHIFT+£ is a toggle. */
-    RemoteMode.Result switchOn(String target) throws IOException;
-
-    /** Waits until a MEGA65 that has only just been switched on has started. */
-    void awaitStart() throws IOException;
-
     Mega65FileSystem open(String target, Map<String, Object> options) throws IOException;
 
     long nanoTime();
   }
 
-  /** After SHIFT+£ had no effect (the MEGA65 is off?): not typed again for so long. */
-  static final Duration RETRY = Duration.ofSeconds(30);
-
   private final Net net;
   private String target;
-  private boolean gaveUp;
-  private long gaveUpAt;
 
   Machine(Net net) {
     this.net = net;
@@ -86,7 +71,7 @@ final class Machine {
       if (explicit) {
         throw e;
       }
-      var found = search();
+      var found = net.discover();
       if (fresh && found.equals(target)) {
         throw e;  // just found there: no point in trying again
       }
@@ -97,20 +82,7 @@ final class Machine {
 
   private String find() throws IOException {
     var remembered = net.remembered();
-    return remembered.isPresent() && net.answers(remembered.get()) ? remembered.get() : search();
-  }
-
-  private String search() throws IOException {
-    var known = net.remembered();
-    if (known.isPresent() && !(gaveUp && net.nanoTime() - gaveUpAt < RETRY.toNanos())) {
-      var result = net.switchOn(known.get());
-      gaveUp = result == RemoteMode.Result.OFF;
-      gaveUpAt = net.nanoTime();
-      if (result == RemoteMode.Result.SWITCHED_ON) {
-        net.awaitStart();
-      }
-    }
-    return net.discover();
+    return remembered.isPresent() && net.answers(remembered.get()) ? remembered.get() : net.discover();
   }
 
   /** The real network: the MEGA65 the m65 tools use ({@code m65:/}). */
@@ -189,29 +161,7 @@ final class Machine {
       }
     }
 
-    @Override
-    public RemoteMode.Result switchOn(String target) throws IOException {
-      var lockFile = Mega65Finder.cacheFile(env).orElseThrow().resolveSibling("listen.lock");
-      try (var ch = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-          var _ = ch.lock()) {
-        // (inside the lock it listens for the beacon first: another process may have typed it)
-        return RemoteMode.switchOn(Target.parse(target), 2);
-      } catch (InterruptedIOException e) {
-        throw e;
-      } catch (IOException | IllegalArgumentException _) {
-        return RemoteMode.Result.OFF;  // e.g. the remembered interface is gone: discovery reports it
-      }
-    }
 
-    @Override
-    public void awaitStart() throws IOException {
-      try {
-        Thread.sleep(5000);  // a trigger while the core starts may hang the MEGA65
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new InterruptedIOException("Interrupted");
-      }
-    }
 
     @Override
     public Mega65FileSystem open(String target, Map<String, Object> options) throws IOException {

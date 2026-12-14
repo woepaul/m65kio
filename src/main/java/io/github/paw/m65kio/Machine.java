@@ -21,8 +21,8 @@ import java.util.Optional;
  * wait for it (up to 10 s).
  *
  * <p>Remote mode is never switched on from here: SHIFT+£ over the network reaches every MEGA65 on
- * it and toggles each one, so waking one would switch the others off. Use DIP switch 2, SHIFT+£
- * on the machine, or {@code m65.listen}.
+ * it and toggles each one, so waking one would switch the others off. With DIP switch 2 on,
+ * press SHIFT+£ on the machine or run {@code m65.listen}, after every reset.
  */
 final class Machine {
 

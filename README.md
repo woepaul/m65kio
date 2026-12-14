@@ -88,8 +88,9 @@ from source (below).
 ## What you need
 
 - KDE Plasma 6 / KDE Frameworks 6 (Dolphin, KIO).
-- A MEGA65 on the local network, wired, with remote mode on (DIP switch 2, or SHIFT+£ after
-  every reset, or `m65.listen`), as for the m65 tools. m65kio doesn't switch it on itself:
+- A MEGA65 on the local network, wired, with remote mode on: DIP switch 2 on, and
+  SHIFT+£ (or `m65.listen`) after every reset; the DIP switch alone doesn't do it. As for the m65
+  tools. m65kio doesn't switch it on itself:
   SHIFT+£ over the network would reach every MEGA65 there and switch the others off. See the
   [m65fs README](https://github.com/woepaul/m65fs#what-you-need).
 

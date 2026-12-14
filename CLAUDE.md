@@ -17,8 +17,9 @@ setup): **`NOTES.md`, read it before designing anything.**
   resources go into the image zipped). Linux only here (KDE); no Windows concerns.
 - Hardware: the user's MEGA65 (R6 board) is on their desk, on the LAN. **Ask before using it**
   and wait for "MEGA65 is on"; the user may be copying files to it. Never `m65.reset` or write
-  to the card during the user's work without asking. Remote mode (DIP switch 2, or SHIFT+£)
-  is lost on every reset/power cycle; if `m65.discover` finds nothing, ask the user to enable it.
+  to the card during the user's work without asking. Remote mode (DIP switch 2 on, then
+  SHIFT+£) is lost on every reset/power cycle, the DIP switch alone doesn't bring it back; if
+  `m65.discover` finds nothing, ask the user to enable it.
 - Messages and file text in English. Licence GPL-3.0 (like m65fs).
 
 ## Environment (checked 2026-11-28)

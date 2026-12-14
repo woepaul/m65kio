@@ -93,4 +93,7 @@ install(TARGETS kfilemetadata_m65kio_cbmdisk DESTINATION "${KDE_INSTALL_PLUGINDI
 # Shorter MIME type names for disk images ("C1581 floppy image", Dolphin's Type column).
 find_package(SharedMimeInfo REQUIRED)
 install(FILES src/worker/m65kio-mime.xml DESTINATION "${KDE_INSTALL_MIMEDIR}")
+# m65kio's own icons (any icon theme falls back to hicolor)
+install(FILES src/worker/icons/application-x-mega65-rom.svg src/worker/icons/application-x-cbm-basic.svg
+        DESTINATION "${KDE_INSTALL_ICONDIR}/hicolor/scalable/mimetypes")
 update_xdg_mimetypes("${KDE_INSTALL_MIMEDIR}")

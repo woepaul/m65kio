@@ -453,8 +453,8 @@ final class Ops {
    * The MIME type of a BASIC program ({@link BasicView#MIME}) or SEQ file ({@link View.Text#MIME})
    * in a disk image, for the right-click entries; text/plain for {@link #isPseudo m65fs's text
    * files}; else null (KIO goes by the name). The image is in memory once listed (its sizes need
-   * every sector), so looking at the programs costs nothing more. On the card it would cost a
-   * read per file: {@code *.prg} files there get the entry by their extension.
+   * every sector), so looking at the programs costs nothing more. On the card {@code *.prg} files
+   * cost one sector read each ({@link #cardPrgType}).
    */
   private static String mime(Path p, BasicFileAttributes a) throws IOException {
     if (isPseudo(p)) {
@@ -464,6 +464,14 @@ final class Ops {
       var pc = pcImageType(p, a);
       if (pc != null) {
         return pc;
+      }
+      var prg = cardPrgType(p, a);
+      if (prg != null) {
+        return prg;
+      }
+      var seq = cardSeqType(p, a);
+      if (seq != null) {
+        return seq;
       }
     }
     if (inImage(p) && a.isDirectory()) {
@@ -480,6 +488,45 @@ final class Ops {
       }
     }
     return null;
+  }
+
+  /**
+   * {@link BasicView#MIME} for a {@code *.prg} file outside disk images that looks like BASIC by its
+   * first sector (one read; {@link BasicView#looksLikeBasic}), else null (KIO goes by the name:
+   * a CBM program). {@code m65kio-mime.xml} gives local files the type by their load address.
+   */
+  static String cardPrgType(Path p, BasicFileAttributes a) {
+    if (!name(p).toLowerCase(java.util.Locale.ROOT).endsWith(".prg") || a.size() < 4) {
+      return null;
+    }
+    var head = firstBytes(p, a);
+    return head != null && BasicView.looksLikeBasic(head, a.size()) ? BasicView.MIME : null;
+  }
+
+  /**
+   * {@link View.Text#MIME} for a file without an extension outside disk images that looks like
+   * PETSCII text by its first sector (one read; {@link View.Text#looksLikePetscii}), such as a
+   * text for the MEGA65's {@code TYPE}; else null (KIO decides).
+   */
+  static String cardSeqType(Path p, BasicFileAttributes a) {
+    if (name(p).contains(".") || a.size() < 1) {
+      return null;
+    }
+    var head = firstBytes(p, a);
+    return head != null && View.Text.looksLikePetscii(head) ? View.Text.MIME : null;
+  }
+
+  /** The first sector of a file (fewer bytes if it is smaller), or null if it can't be read. */
+  private static byte[] firstBytes(Path p, BasicFileAttributes a) {
+    var head = java.nio.ByteBuffer.allocate((int) Math.min(512, a.size()));
+    try (var ch = Files.newByteChannel(p)) {
+      while (head.hasRemaining() && ch.read(head) > 0) {
+        // (the first sector)
+      }
+    } catch (IOException | RuntimeException e) {
+      return null;
+    }
+    return java.util.Arrays.copyOf(head.array(), head.position());
   }
 
   /**

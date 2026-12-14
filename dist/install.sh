@@ -98,6 +98,11 @@ if command -v update-mime-database >/dev/null 2>&1; then
   update-mime-database "$DATA/mime"
 fi
 
+echo "== icons: $DATA/icons/hicolor"
+for i in application-x-mega65-rom application-x-cbm-basic; do
+  put "$HERE/share/$i.svg" "$DATA/icons/hicolor/scalable/mimetypes/$i.svg" 644
+done
+
 cp "$HERE/uninstall.sh" "$STATE/uninstall.sh"
 chmod 755 "$STATE/uninstall.sh"
 

@@ -53,6 +53,9 @@ background.
 │       │   ├── m65kio-image-folder-local.desktop  # the same for images on this computer
 │       │   ├── m65kio-edit-basic.desktop
 │       │   └── m65kio-edit-text.desktop
+│       ├── icons/hicolor/scalable/mimetypes/
+│       │   ├── application-x-mega65-rom.svg       # icon of ROM images (*.rom): a chip
+│       │   └── application-x-cbm-basic.svg        # icon of BASIC programs: a listing
 │       ├── mime/packages/
 │       │   └── m65kio-mime.xml                    # MIME types D64 … D82 ("C1581 floppy image"), icons
 │       └── m65kio/

@@ -35,6 +35,7 @@ install -m 755 "$REORDER" "$STAGE/libexec/m65kio-reorder"
 strip --strip-unneeded "$STAGE/lib/kio_m65.so" "$STAGE/lib/kfilemetadata_m65kio_cbmdisk.so" "$STAGE/libexec/m65kio-header" "$STAGE/libexec/m65kio-reorder" 2>/dev/null || true
 install -m 755 "$HERE/src/worker/m65kio-open-image" "$HERE/src/worker/m65kio-edit-as" "$STAGE/libexec/"
 install -m 644 "$HERE"/src/worker/*.desktop.in "$HERE/src/worker/m65kio-mime.xml" "$STAGE/share/"
+install -m 644 "$HERE"/src/worker/icons/*.svg "$STAGE/share/"
 install -m 755 "$HERE/tools/install-templates.sh" "$STAGE/share/"
 install -m 755 "$HERE/dist/install.sh" "$HERE/dist/uninstall.sh" "$STAGE/"
 install -m 644 "$HERE/README.md" "$HERE/INSTALL.md" "$HERE/LICENSE" "$STAGE/"

@@ -93,9 +93,62 @@
   <!-- BASIC programs: the m65kio worker gives programs in disk images this type when they are
        BASIC (by content); *.prg files elsewhere (card, local) get "CBM program" by name. Both get
        the right-click entry "m65: Edit as BASIC text". -->
+  <!-- MEGA65 cores (*.cor, as m65.flash writes them into a slot): the gears icon -->
+  <mime-type type="application/x-mega65-core">
+    <comment>MEGA65 core</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <icon name="application-x-m4"/>
+    <glob pattern="*.cor"/>
+    <magic priority="50">
+      <match type="string" offset="0" value="MEGA65BITSTREAM0"/>
+    </magic>
+  </mime-type>
+  <!-- MEGA65 system programs (FREEZER.M65, MONITOR.M65, ... in the card's root, started by the
+       system): the shared library icon, the closest to what they are -->
+  <mime-type type="application/x-mega65-system">
+    <comment>MEGA65 system program</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <icon name="application-x-sharedlib"/>
+    <glob pattern="*.m65"/>
+  </mime-type>
+  <!-- ROM images (MEGA65.ROM, the C64/C65 ROMs, the z486 core's boot*.rom): m65kio's own icon, a
+       chip (icons/application-x-mega65-rom.svg, installed into the hicolor theme) -->
+  <mime-type type="application/x-mega65-rom">
+    <comment>ROM image</comment>
+    <sub-class-of type="application/octet-stream"/>
+    <icon name="application-x-mega65-rom"/>
+    <glob pattern="*.rom"/>
+  </mime-type>
   <mime-type type="application/x-cbm-basic">
     <comment>CBM BASIC program</comment>
-    <icon name="text-x-adasrc"/>
+    <!-- local *.prg files by their content: the load address of BASIC 2, 4, 3.5, 7 or 65 and a
+         first line link just after it (offset 3: the same or the next page). The glob below
+         (weight 49, under application/x-cbm-prg's 50) makes the content decide between the two
+         for *.prg; the worker marks files on the card and in disk images by all their lines. -->
+    <glob pattern="*.prg" weight="49"/>
+    <magic priority="50">
+      <match type="little16" offset="0" value="0x0801">  <!-- BASIC 2 -->
+        <match type="byte" offset="3" value="0x08"/>
+        <match type="byte" offset="3" value="0x09"/>
+      </match>
+      <match type="little16" offset="0" value="0x0401">  <!-- BASIC 4 -->
+        <match type="byte" offset="3" value="0x04"/>
+        <match type="byte" offset="3" value="0x05"/>
+      </match>
+      <match type="little16" offset="0" value="0x1001">  <!-- BASIC 3.5 -->
+        <match type="byte" offset="3" value="0x10"/>
+        <match type="byte" offset="3" value="0x11"/>
+      </match>
+      <match type="little16" offset="0" value="0x1c01">  <!-- BASIC 7 -->
+        <match type="byte" offset="3" value="0x1c"/>
+        <match type="byte" offset="3" value="0x1d"/>
+      </match>
+      <match type="little16" offset="0" value="0x2001">  <!-- BASIC 65 -->
+        <match type="byte" offset="3" value="0x20"/>
+        <match type="byte" offset="3" value="0x21"/>
+      </match>
+    </magic>
+    <icon name="application-x-cbm-basic"/>  <!-- m65kio's own (icons/) -->
     <sub-class-of type="application/x-cbm-prg"/>
   </mime-type>
   <mime-type type="application/x-cbm-prg">

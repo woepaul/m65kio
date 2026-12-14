@@ -6,9 +6,21 @@ to run without one.
 
 ## Unreleased
 
-- **Icons for CBM files:** BASIC programs get the green source-text icon (`text-x-adasrc`; Breeze has no BASIC one), other
+- **Icons for CBM files:** BASIC programs get m65kio's own icon, a listing (`10 FOR` / `20 PRINT` / `30 NEXT`) on a C64-blue page; other
   `*.prg` files the program icon (`application-x-executable`), SEQ files the text icon
-  (`text-plain`).
+  (`text-plain`). MEGA65 cores (`*.cor`) get the gears (`application-x-m4`), as the new type
+  "MEGA65 core". The system programs in the card's root (`FREEZER.M65`, ...) get the shared
+  library icon (`application-x-sharedlib`), as "MEGA65 system program". ROM images (`*.rom`,
+  such as `MEGA65.ROM`) get m65kio's own icon, a chip (installed into the hicolor icon theme),
+  as "ROM image".
+- **BASIC programs outside disk images:** a `*.prg` on the card or on this computer that is a
+  BASIC program now gets the BASIC icon too (it had the menu entry, but the program icon). On
+  the card the worker reads each `*.prg`'s first sector (30 programs: 0.12 s to list); on this
+  computer the MIME database looks at the load address and the first line link.
+- **PETSCII texts without an extension on the card** (such as a `TYPEME` for the MEGA65's
+  `TYPE`) are SEQ files now: the text icon and "m65: Edit as PETSCII text". The worker reads
+  the first sector of each file without an extension: CR line ends, no LF and no $00, nearly
+  all bytes printable.
 - **Several MEGA65s on one network:** `m65://e2-7a-02-ff-86-e4/` is the MEGA65 with that MAC
   address (as a Places bookmark under a name of your choice); `m65:/` stays the one the m65 tools
   use. Each one gets its own worker. Copies between two MEGA65s go through this computer.

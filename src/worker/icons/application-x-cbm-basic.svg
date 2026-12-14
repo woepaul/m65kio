@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- m65kio (GPL-3.0): a CBM BASIC program, a listing on a C64-blue page in Breeze's page shape -->
+  <path fill="#4a3fb4" d="m10 61v-58h30l14 14v44h-14z"/>
+  <rect width="30" x="10" y="3" fill="#ffffff" height="1" fill-opacity=".4"/>
+  <rect width="44" x="10" y="60" fill="#2e3132" height="1" fill-opacity=".3"/>
+  <path fill="#2e2687" d="m54 17l-14-14v14z"/>
+  <path opacity=".15" d="m40 17l14 14v-14z"/>
+  <text x="15" y="27" font-family="DejaVu Sans Mono" font-weight="bold" font-size="7" fill="#a9a0f0">10</text>
+  <text x="25" y="27" font-family="DejaVu Sans Mono" font-weight="bold" font-size="7" fill="#d6d1ff">FOR</text>
+  <text x="15" y="36" font-family="DejaVu Sans Mono" font-weight="bold" font-size="7" fill="#a9a0f0">20</text>
+  <text x="25" y="36" font-family="DejaVu Sans Mono" font-weight="bold" font-size="7" fill="#d6d1ff">PRINT</text>
+  <text x="15" y="45" font-family="DejaVu Sans Mono" font-weight="bold" font-size="7" fill="#a9a0f0">30</text>
+  <text x="25" y="45" font-family="DejaVu Sans Mono" font-weight="bold" font-size="7" fill="#d6d1ff">NEXT</text>
+  <rect x="15" y="47" width="5" height="6" fill="#d6d1ff"/>
+</svg>

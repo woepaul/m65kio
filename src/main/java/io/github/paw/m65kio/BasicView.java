@@ -44,6 +44,40 @@ final class BasicView {
     }
   }
 
+  /**
+   * Whether a program whose first bytes are {@code head} ({@code size} bytes in all) looks like
+   * BASIC, without reading the rest: a usual load address and a chain of line links that holds as
+   * far as {@code head} goes (each link forward, the line before it ending in 0), or ends. The
+   * whole file in {@code head}: as {@link #dialect}.
+   */
+  static boolean looksLikeBasic(byte[] head, long size) {
+    if (head.length >= size) {
+      return dialect(head).isPresent();
+    }
+    if (head.length < 4 || Dialect.forLoadAddress(loadAddress(head)).isEmpty()) {
+      return false;
+    }
+    int load = loadAddress(head);
+    int pos = 2;                                  // the first line's link
+    int lines = 0;
+    while (pos + 4 <= head.length) {
+      int link = (head[pos] & 0xff) | (head[pos + 1] & 0xff) << 8;
+      if (link == 0) {
+        return true;                              // the end of the program
+      }
+      int next = link - load + 2;
+      if (next <= pos + 4 || next > size) {
+        return false;
+      }
+      if (next - 1 < head.length && head[next - 1] != 0) {
+        return false;                             // a line ends in 0
+      }
+      pos = next;
+      lines++;
+    }
+    return lines > 0;
+  }
+
   /** The listing of {@code prg}, one line per BASIC line (UTF-8). */
   static byte[] text(byte[] prg, String name) throws IOException {
     var dialect = dialect(prg).orElseThrow(() -> new NotBasicException(name));

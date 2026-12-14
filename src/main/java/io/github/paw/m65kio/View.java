@@ -60,8 +60,34 @@ sealed interface View {
   /** PETSCII text in one of the two character sets ({@link PetsciiText}). */
   record Text(Petscii.Charset charset, String suffix) implements View {
 
-    /** The MIME type m65kio gives SEQ files in disk images; {@code *.seq} elsewhere by name. */
+    /**
+     * The MIME type m65kio gives SEQ files in disk images, card files without an extension that
+     * look like PETSCII text ({@link #looksLikePetscii}); {@code *.seq} elsewhere by name.
+     */
     static final String MIME = "application/x-cbm-seq";
+
+    /**
+     * Whether {@code head} (a file's first bytes) looks like PETSCII text, such as a file for
+     * the MEGA65's {@code TYPE}: CR line ends, no LF (a PC text) and no $00 (data), and at least
+     * 90 % printable PETSCII ($20-$7F, $A0-$FF) or CR.
+     */
+    static boolean looksLikePetscii(byte[] head) {
+      int printable = 0;
+      boolean cr = false;
+      for (byte b : head) {
+        int c = b & 0xff;
+        if (c == 0x00 || c == 0x0a) {
+          return false;
+        }
+        if (c == 0x0d) {
+          cr = true;
+          printable++;
+        } else if (c >= 0x20 && c <= 0x7f || c >= 0xa0) {
+          printable++;
+        }
+      }
+      return cr && printable * 10 >= head.length * 9;
+    }
 
     @Override
     public byte[] show(byte[] content, String name) {

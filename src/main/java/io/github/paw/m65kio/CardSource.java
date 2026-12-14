@@ -1,6 +1,7 @@
 package io.github.paw.m65kio;
 
 import io.github.paw.m65fs.nio.Mega65FileSystem;
+import io.github.paw.m65fs.transport.Mega65Finder;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -13,6 +14,15 @@ interface CardSource {
 
   /** @param write whether the operation changes the card (otherwise the session is read-only) */
   Mega65FileSystem open(boolean write) throws IOException;
+
+  /**
+   * The MAC address of the MEGA65 that {@code m65:/} (no host) found, as {@code m65://MAC/}
+   * takes it; empty before an operation found it, with {@code M65_IMAGE}, or for an address not
+   * derived from a MAC.
+   */
+  default String foundMachine() {
+    return "";
+  }
 
   /**
    * As the m65 tools: {@code M65_IMAGE} (an SD card image file), else the MEGA65
@@ -47,6 +57,21 @@ interface CardSource {
           machines.put(h, machine);
         }
         return machine.open(options(write));
+      }
+
+      @Override
+      public String foundMachine() {
+        var image = System.getenv("M65_IMAGE");
+        var machine = machines.get("");
+        var target = machine == null || (image != null && !image.isBlank()) ? null : machine.target();
+        if (target == null) {
+          return "";
+        }
+        try {
+          return Mega65Finder.macOf(target);
+        } catch (IllegalArgumentException e) {
+          return "";
+        }
       }
     };
   }

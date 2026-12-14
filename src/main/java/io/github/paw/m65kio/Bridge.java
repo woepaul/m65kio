@@ -108,7 +108,8 @@ public final class Bridge {
    * The operations of this worker process, with what they keep open. A kioworker process serves
    * one protocol: {@code m65} (the default) or a disk image protocol ({@link #setProtocol}).
    */
-  private static Ops OPS = new Ops(CardSource.fromEnvironment(Bridge::host));
+  private static CardSource SOURCE = CardSource.fromEnvironment(Bridge::host);
+  private static Ops OPS = new Ops(SOURCE);
 
   /** The host of the URLs the worker serves now ({@code m65://HOST/}): "" or a MAC address. */
   private static String host = "";
@@ -116,8 +117,8 @@ public final class Bridge {
   /** Chooses the protocol this worker process serves: {@code m65}, {@code d64} ... {@code d82}, or {@code hdd}. */
   public static void setProtocol(String protocol) {
     OPS.release();
-    OPS = protocol.equalsIgnoreCase("m65") ? new Ops(CardSource.fromEnvironment(Bridge::host))
-        : new Ops(new LocalImages(protocol));
+    SOURCE = protocol.equalsIgnoreCase("m65") ? CardSource.fromEnvironment(Bridge::host) : null;
+    OPS = SOURCE != null ? new Ops(SOURCE) : new Ops(new LocalImages(protocol));
   }
 
   /**
@@ -131,6 +132,15 @@ public final class Bridge {
       OPS.release();
       host = h;
     }
+  }
+
+  /**
+   * The MAC address of the MEGA65 {@code m65:/} found ({@code e2-7a-02-ff-86-e4}), after an
+   * operation on it: the worker then redirects {@code m65:/PATH} to {@code m65://MAC/PATH}.
+   * Empty if there is none (an image file, not found yet, a disk image protocol).
+   */
+  public static String foundMachine() {
+    return SOURCE == null ? "" : SOURCE.foundMachine();
   }
 
   static String host() {

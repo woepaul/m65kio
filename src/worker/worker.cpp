@@ -23,12 +23,20 @@ public:
       : WorkerBase(protocol, pool, app), m_protocol(protocol) {}
 
   WorkerResult stat(const QUrl &url) override {
+    bool redirected = false;
     return run("stat", url, [&](m65kio::Jvm *j) { return j->stat(this, path(url)); }, [&] {
-      statEntry(m_stat);
+      redirected = redirectToMachine(url);
+      if (!redirected) statEntry(m_stat);
     });
   }
 
   WorkerResult listDir(const QUrl &url) override {
+    if (isAuto(url)) {  // find the MEGA65 first (a stat), then perhaps redirect
+      bool redirected = false;
+      WorkerResult r = run("stat", url, [&](m65kio::Jvm *j) { return j->stat(this, path(url)); },
+                           [&] { redirected = redirectToMachine(url); });
+      if (!r.success() || redirected) return r;
+    }
     return run("listDir", url, [&](m65kio::Jvm *j) { return j->listDir(this, path(url)); });
   }
 
@@ -120,6 +128,27 @@ public:
 
 private:
   static constexpr int RELEASE_AFTER_SECONDS = 1;
+
+  // m65:/PATH, the MEGA65 found on the network (no host).
+  bool isAuto(const QUrl &url) const { return m_protocol == "m65" && url.host().isEmpty(); }
+
+  // Browsing m65:/PATH (stat, listDir) goes on at m65://MAC/PATH once the MEGA65 is found, so
+  // what Dolphin shows, bookmarks and remembers names that one MEGA65. Not with M65_IMAGE, nor
+  // for other operations (a put cannot be redirected). The session is closed first: the
+  // worker for m65://MAC/ opens its own.
+  bool redirectToMachine(const QUrl &url) {
+    if (!isAuto(url)) return false;
+    m65kio::Jvm *jvm = m65kio::Jvm::existing();
+    const QString mac = jvm ? jvm->foundMachine() : QString();
+    if (mac.isEmpty()) return false;
+    release();
+    QUrl to(url);
+    to.setHost(mac);
+    if (to.path().isEmpty()) to.setPath(QStringLiteral("/"));
+    qCDebug(KIO_M65) << "redirect" << url << "to" << to;
+    redirection(to);
+    return true;
+  }
 
   // Between two MEGA65s: KIO then copies through this computer (a get and a put).
   static WorkerResult otherMachine() { return WorkerResult::fail(KIO::ERR_UNSUPPORTED_ACTION, QString()); }

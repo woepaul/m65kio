@@ -169,13 +169,14 @@ kioclient cat m65:/TYPEME
 kioclient copy game.prg m65:/GAMES/
 ```
 
-**Several MEGA65s on one network:** `m65:/` is the one the m65 tools use (the first found, or
-`M65_TARGET`). To pick one, put its MAC address in the URL as host, with dashes:
-`m65://e2-7a-02-ff-86-e4/GAMES`, and make a Places bookmark of it under a name of your choice.
-Each MEGA65 gets its own worker, so both can be busy at once. The MAC address: `m65.discover`
-shows the MEGA65's address `fe80::e07a:2ff:feff:86e4`; the MAC is its last 8 bytes without
-`ff:fe` in the middle, and the first byte with bit 1 flipped (`e0` → `e2`). The MEGA65's
-remote mode is switched on automatically only after it was found once.
+**Which MEGA65:** `m65:/` is the one found on the network (or `M65_TARGET`). Once it is found,
+browsing goes on at a URL with its MAC address as host: Dolphin shows
+`m65://e2-7a-02-ff-86-e4/GAMES`. Bookmark that (Places, under a name of your choice): it always
+means this one MEGA65. With several MEGA65s on one network, switch all but one off, open
+`m65:/`, bookmark, and do the same for the next. Each MEGA65 gets its own worker, so both can be
+busy at once. (`m65.discover` prints the MAC address too.) Only browsing is redirected: a copy
+or `kioclient cat` to an `m65:/` path works on the MEGA65 found, as before. Through
+`m65://MAC/`, remote mode is switched on automatically only after the MEGA65 was found once.
 
 Environment variables (as for the m65 tools):
 

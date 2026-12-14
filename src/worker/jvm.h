@@ -77,6 +77,8 @@ public:
   int release(Receiver *r) { return call(m_release, r); }
   // The host of the next operations' URLs, m65://HOST/ (Bridge.setHost): "" or a MAC address.
   void setHost(const QString &host);
+  // The MAC address of the MEGA65 m65:/ found (Bridge.foundMachine), or empty.
+  QString foundMachine();
 
   // The VM if it was started already (no start), else nullptr.
   static Jvm *existing();
@@ -116,6 +118,7 @@ private:
   jmethodID m_setMtime = nullptr;
   jmethodID m_release = nullptr;
   jmethodID m_setHost = nullptr;
+  jmethodID m_foundMachine = nullptr;
 };
 
 } // namespace m65kio

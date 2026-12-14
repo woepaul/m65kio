@@ -176,8 +176,9 @@ bool Jvm::start(QString *error, const QByteArray &protocol) {
   m_setMtime = m_env->GetStaticMethodID(m_bridge, "setModificationTime", "(JLjava/lang/String;J)I");
   m_release = m_env->GetStaticMethodID(m_bridge, "release", "(J)I");
   m_setHost = m_env->GetStaticMethodID(m_bridge, "setHost", "(Ljava/lang/String;)V");
+  m_foundMachine = m_env->GetStaticMethodID(m_bridge, "foundMachine", "()Ljava/lang/String;");
   if (!m_stat || !m_listDir || !m_get || !m_put || !m_copy || !m_mkdir || !m_del || !m_rename || !m_setMtime || !m_release
-      || !m_setHost)
+      || !m_setHost || !m_foundMachine)
     return fail("methods not found");
 
   const JNINativeMethod natives[] = {
@@ -206,6 +207,22 @@ void Jvm::setHost(const QString &host) {
     m_env->ExceptionClear();
   }
   m_env->PopLocalFrame(nullptr);
+}
+
+QString Jvm::foundMachine() {
+  m_env->PushLocalFrame(4);
+  auto s = static_cast<jstring>(m_env->CallStaticObjectMethod(m_bridge, m_foundMachine));
+  QString result;
+  if (m_env->ExceptionCheck()) {
+    m_env->ExceptionDescribe();
+    m_env->ExceptionClear();
+  } else if (s) {
+    const jchar *chars = m_env->GetStringChars(s, nullptr);
+    result = QString(reinterpret_cast<const QChar *>(chars), m_env->GetStringLength(s));
+    m_env->ReleaseStringChars(s, chars);
+  }
+  m_env->PopLocalFrame(nullptr);
+  return result;
 }
 
 // After a Bridge call: an exception escaping it is a bug (Bridge reports its errors itself).

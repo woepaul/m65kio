@@ -67,6 +67,11 @@ final class Machine {
     this.net = net;
   }
 
+  /** The MEGA65's address ({@code fe80::…%if}) once an operation found it, else null. */
+  synchronized String target() {
+    return target;
+  }
+
   synchronized Mega65FileSystem open(Map<String, Object> options) throws IOException {
     boolean explicit = net.explicit() != null;
     boolean fresh = target == null;

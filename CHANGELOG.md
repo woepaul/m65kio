@@ -9,6 +9,8 @@ to run without one.
 - **Several MEGA65s on one network:** `m65://e2-7a-02-ff-86-e4/` is the MEGA65 with that MAC
   address (as a Places bookmark under a name of your choice); `m65:/` stays the one the m65 tools
   use. Each one gets its own worker. Copies between two MEGA65s go through this computer.
+  Browsing `m65:/PATH` goes on at `m65://MAC/PATH` once the MEGA65 is found, so what Dolphin
+  shows and bookmarks names that one MEGA65 (copies to `m65:/` paths are not redirected).
   Needs m65fs with `Mega65Finder.findMachine` (hyppo-loop).
 - **Writing into a disk image on the card is much faster:** D64/D71/D81 images there are written
   in place through m65fs, only the blocks a change touches: copying a 2 KB file into a D81 takes

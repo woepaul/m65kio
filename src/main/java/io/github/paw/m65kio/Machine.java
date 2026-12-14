@@ -158,6 +158,11 @@ final class Machine {
     };
   }
 
+  /** {@code mega65://[fe80::…%25if]/} for {@code fe80::…%if}. */
+  static URI uri(String target) {
+    return URI.create("mega65://[" + target.replace("%", "%25") + "]/");
+  }
+
   /** What both kinds of real network share. */
   private abstract static class RealNet implements Net {
     final Map<String, String> env;
@@ -205,8 +210,9 @@ final class Machine {
 
     @Override
     public Mega65FileSystem open(String target, Map<String, Object> options) throws IOException {
-      options.put("target", target);
-      return (Mega65FileSystem) FileSystems.newFileSystem(URI.create("mega65://auto/"), options);
+      // the address as the URI's host (RFC 6874: % as %25): the provider registers each open
+      // file system under it, so several MEGA65s can be open in one process
+      return (Mega65FileSystem) FileSystems.newFileSystem(uri(target), options);
     }
 
     @Override

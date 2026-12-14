@@ -142,4 +142,11 @@ class MachineTest {
     assertNull(net.explicit(), "M65_TARGET is for m65:/ only");
     assertTrue(net.remembered().isEmpty(), "not the tools' remembered address");
   }
+
+  @Test
+  void eachMega65HasItsOwnUri() {
+    var uri = Machine.uri("fe80::e07a:2ff:feff:86e4%enp14s0");
+    assertEquals("mega65://[fe80::e07a:2ff:feff:86e4%25enp14s0]/", uri.toString());
+    assertEquals("[fe80::e07a:2ff:feff:86e4%25enp14s0]", uri.getRawAuthority());
+  }
 }

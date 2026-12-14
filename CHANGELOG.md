@@ -6,6 +6,9 @@ to run without one.
 
 ## Unreleased
 
+- **Icons for CBM files:** BASIC programs get the green source-text icon (`text-x-adasrc`; Breeze has no BASIC one), other
+  `*.prg` files the program icon (`application-x-executable`), SEQ files the text icon
+  (`text-plain`).
 - **Several MEGA65s on one network:** `m65://e2-7a-02-ff-86-e4/` is the MEGA65 with that MAC
   address (as a Places bookmark under a name of your choice); `m65:/` stays the one the m65 tools
   use. Each one gets its own worker. Copies between two MEGA65s go through this computer.

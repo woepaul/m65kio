@@ -95,16 +95,19 @@
        the right-click entry "m65: Edit as BASIC text". -->
   <mime-type type="application/x-cbm-basic">
     <comment>CBM BASIC program</comment>
+    <icon name="text-x-adasrc"/>
     <sub-class-of type="application/x-cbm-prg"/>
   </mime-type>
   <mime-type type="application/x-cbm-prg">
     <comment>CBM program</comment>
+    <icon name="application-x-executable"/>
     <sub-class-of type="application/octet-stream"/>
     <glob pattern="*.prg"/>
   </mime-type>
   <!-- SEQ files (PETSCII text, mostly): marked by the worker in disk images, *.seq by name -->
   <mime-type type="application/x-cbm-seq">
     <comment>CBM sequential file</comment>
+    <icon name="text-plain"/>
     <sub-class-of type="application/octet-stream"/>
     <glob pattern="*.seq"/>
   </mime-type>

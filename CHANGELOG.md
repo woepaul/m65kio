@@ -6,6 +6,10 @@ to run without one.
 
 ## Unreleased
 
+- **Several MEGA65s on one network:** `m65://e2-7a-02-ff-86-e4/` is the MEGA65 with that MAC
+  address (as a Places bookmark under a name of your choice); `m65:/` stays the one the m65 tools
+  use. Each one gets its own worker. Copies between two MEGA65s go through this computer.
+  Needs m65fs with `Mega65Finder.findMachine` (hyppo-loop).
 - **Writing into a disk image on the card is much faster:** D64/D71/D81 images there are written
   in place through m65fs, only the blocks a change touches: copying a 2 KB file into a D81 takes
   0.13 s, 100 KB 0.27 s (before, each burst of changes wrote the whole 800 KB image back:

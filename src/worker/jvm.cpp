@@ -175,7 +175,9 @@ bool Jvm::start(QString *error, const QByteArray &protocol) {
   m_rename = m_env->GetStaticMethodID(m_bridge, "rename", "(JLjava/lang/String;Ljava/lang/String;Z)I");
   m_setMtime = m_env->GetStaticMethodID(m_bridge, "setModificationTime", "(JLjava/lang/String;J)I");
   m_release = m_env->GetStaticMethodID(m_bridge, "release", "(J)I");
-  if (!m_stat || !m_listDir || !m_get || !m_put || !m_copy || !m_mkdir || !m_del || !m_rename || !m_setMtime || !m_release)
+  m_setHost = m_env->GetStaticMethodID(m_bridge, "setHost", "(Ljava/lang/String;)V");
+  if (!m_stat || !m_listDir || !m_get || !m_put || !m_copy || !m_mkdir || !m_del || !m_rename || !m_setMtime || !m_release
+      || !m_setHost)
     return fail("methods not found");
 
   const JNINativeMethod natives[] = {
@@ -194,6 +196,16 @@ bool Jvm::start(QString *error, const QByteArray &protocol) {
   if (m_env->ExceptionCheck()) return fail("unknown protocol");
   qCInfo(KIO_M65) << "VM started from" << lib << "in" << timer.elapsed() << "ms";
   return true;
+}
+
+void Jvm::setHost(const QString &host) {
+  m_env->PushLocalFrame(4);
+  m_env->CallStaticVoidMethod(m_bridge, m_setHost, java(host));
+  if (m_env->ExceptionCheck()) {
+    m_env->ExceptionDescribe();
+    m_env->ExceptionClear();
+  }
+  m_env->PopLocalFrame(nullptr);
 }
 
 // After a Bridge call: an exception escaping it is a bug (Bridge reports its errors itself).

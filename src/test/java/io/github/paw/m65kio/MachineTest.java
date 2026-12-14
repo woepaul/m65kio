@@ -3,6 +3,7 @@ package io.github.paw.m65kio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.paw.m65fs.launch.RemoteMode;
 import io.github.paw.m65fs.nio.Mega65FileSystem;
@@ -132,5 +133,13 @@ class MachineTest {
     net.openFails = new Mega65BusyException("busy");
     assertThrows(Mega65BusyException.class, this::open);
     assertEquals(List.of("answers", "open a"), net.take());
+  }
+
+  @Test
+  void hostMustBeAMacAddress() {
+    assertThrows(IllegalArgumentException.class, () -> Machine.network("desk", Map.of()));
+    var net = Machine.network("e2-7a-02-ff-86-e4", Map.of("M65_TARGET", "fe80::1%eth9"));
+    assertNull(net.explicit(), "M65_TARGET is for m65:/ only");
+    assertTrue(net.remembered().isEmpty(), "not the tools' remembered address");
   }
 }

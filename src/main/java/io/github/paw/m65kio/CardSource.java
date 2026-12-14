@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /** Opens the card for one operation (a session with the MEGA65, or an image file). */
 @FunctionalInterface
@@ -16,12 +17,16 @@ interface CardSource {
   /**
    * As the m65 tools: {@code M65_IMAGE} (an SD card image file), else the MEGA65
    * ({@link Machine}: {@code M65_TARGET}, the remembered address, or discovery), sharing
-   * the remembered address with the tools. The program on the MEGA65 is paused while the session
-   * is open.
+   * the remembered address with the tools. With a host ({@code m65://e2-7a-02-ff-86-e4/}, for
+   * several MEGA65s on one network) the MEGA65 with that MAC address instead. The program on the
+   * MEGA65 is paused while the session is open.
+   *
+   * @param host the URL's host at the time of the operation: empty, or a MAC address
    */
-  static CardSource fromEnvironment() {
+  static CardSource fromEnvironment(Supplier<String> host) {
     return new CardSource() {
-      private Machine machine;  // not before the first operation: System.getenv() at run time
+      // not before the first operation: System.getenv() at run time; one per host ("": m65:/)
+      private final Map<String, Machine> machines = new HashMap<>();
 
       @Override
       public Mega65FileSystem open(boolean write) throws IOException {
@@ -29,8 +34,17 @@ interface CardSource {
         if (image != null && !image.isBlank()) {
           return Mega65FileSystem.openImage(Path.of(image), options(write));
         }
+        var h = host.get();
+        var machine = machines.get(h);
         if (machine == null) {
-          machine = new Machine(Machine.network(System.getenv()));
+          try {
+            machine = new Machine(h.isEmpty() ? Machine.network(System.getenv())
+                : Machine.network(h, System.getenv()));
+          } catch (IllegalArgumentException e) {
+            throw new MessageException("m65://" + h + "/: the host must be the MEGA65's MAC address,"
+                + " e.g. m65://e2-7a-02-ff-86-e4/ (or m65:/ for the one the m65 tools use)");
+          }
+          machines.put(h, machine);
         }
         return machine.open(options(write));
       }

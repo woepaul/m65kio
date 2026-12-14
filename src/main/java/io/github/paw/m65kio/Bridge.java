@@ -108,13 +108,33 @@ public final class Bridge {
    * The operations of this worker process, with what they keep open. A kioworker process serves
    * one protocol: {@code m65} (the default) or a disk image protocol ({@link #setProtocol}).
    */
-  private static Ops OPS = new Ops(CardSource.fromEnvironment());
+  private static Ops OPS = new Ops(CardSource.fromEnvironment(Bridge::host));
+
+  /** The host of the URLs the worker serves now ({@code m65://HOST/}): "" or a MAC address. */
+  private static String host = "";
 
   /** Chooses the protocol this worker process serves: {@code m65}, {@code d64} ... {@code d82}, or {@code hdd}. */
   public static void setProtocol(String protocol) {
     OPS.release();
-    OPS = protocol.equalsIgnoreCase("m65") ? new Ops(CardSource.fromEnvironment())
+    OPS = protocol.equalsIgnoreCase("m65") ? new Ops(CardSource.fromEnvironment(Bridge::host))
         : new Ops(new LocalImages(protocol));
+  }
+
+  /**
+   * The host of the next operations' URLs (the worker passes it before each one): {@code m65:/}
+   * gives "", {@code m65://e2-7a-02-ff-86-e4/} the MEGA65 with that MAC address. KIO may give an
+   * idle worker another host: then what the old one keeps open is closed first.
+   */
+  public static void setHost(String newHost) {
+    var h = newHost == null ? "" : newHost.strip().toLowerCase(java.util.Locale.ROOT);
+    if (!h.equals(host)) {
+      OPS.release();
+      host = h;
+    }
+  }
+
+  static String host() {
+    return host;
   }
 
   private static Ops ops() {

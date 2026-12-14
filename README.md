@@ -169,11 +169,19 @@ kioclient cat m65:/TYPEME
 kioclient copy game.prg m65:/GAMES/
 ```
 
+**Several MEGA65s on one network:** `m65:/` is the one the m65 tools use (the first found, or
+`M65_TARGET`). To pick one, put its MAC address in the URL as host, with dashes:
+`m65://e2-7a-02-ff-86-e4/GAMES`, and make a Places bookmark of it under a name of your choice.
+Each MEGA65 gets its own worker, so both can be busy at once. The MAC address: `m65.discover`
+shows the MEGA65's address `fe80::e07a:2ff:feff:86e4`; the MAC is its last 8 bytes without
+`ff:fe` in the middle, and the first byte with bit 1 flipped (`e0` → `e2`). The MEGA65's
+remote mode is switched on automatically only after it was found once.
+
 Environment variables (as for the m65 tools):
 
 | Variable | Meaning |
 |---|---|
-| `M65_TARGET=fe80::…%if` | The MEGA65's address. Default: the address the m65 tools remember (`~/.cache/m65fs/target`), else discovery. |
+| `M65_TARGET=fe80::…%if` | The MEGA65's address for `m65:/` (not for `m65://MAC/`). Default: the address the m65 tools remember (`~/.cache/m65fs/target`), else discovery. |
 | `M65_IMAGE=card.img` | An SD card image file instead of a MEGA65 (for testing). |
 | `QT_LOGGING_RULES=kf.kio.workers.m65.debug=true` | Log each operation with its time (in the journal: `journalctl --user`). |
 

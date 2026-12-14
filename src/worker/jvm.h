@@ -75,6 +75,8 @@ public:
   }
   // Closes the session the operations keep open (Bridge.release).
   int release(Receiver *r) { return call(m_release, r); }
+  // The host of the next operations' URLs, m65://HOST/ (Bridge.setHost): "" or a MAC address.
+  void setHost(const QString &host);
 
   // The VM if it was started already (no start), else nullptr.
   static Jvm *existing();
@@ -113,6 +115,7 @@ private:
   jmethodID m_rename = nullptr;
   jmethodID m_setMtime = nullptr;
   jmethodID m_release = nullptr;
+  jmethodID m_setHost = nullptr;
 };
 
 } // namespace m65kio

@@ -108,9 +108,9 @@ final class Machine {
     return net.discover();
   }
 
-  /** The real network. */
+  /** The real network: the MEGA65 the m65 tools use ({@code m65:/}). */
   static Net network(Map<String, String> env) {
-    return new Net() {
+    return new RealNet(env) {
       @Override
       public String explicit() {
         return Mega65Finder.isExplicit(env) ? Mega65Finder.known(env).orElseThrow() : null;
@@ -122,57 +122,96 @@ final class Machine {
       }
 
       @Override
-      public boolean answers(String target) throws IOException {
-        try {
-          var t = Target.parse(target);
-          return t.networkInterface() != null && !Mega65Locator.isWireless(t.networkInterface())
-              && HyppoSession.answers(t, Duration.ofMillis(150));
-        } catch (Mega65BusyException e) {
-          throw e;
-        } catch (IOException | IllegalArgumentException _) {
-          return false;
-        }
+      public String discover() throws IOException {
+        return Mega65Finder.discoverAndRemember(env);
+      }
+    };
+  }
+
+  /**
+   * The real network: the MEGA65 with this MAC address ({@code m65://e2-7a-02-ff-86-e4/}), for
+   * several on one network. {@code M65_TARGET} and the tools' remembered address do not count; its
+   * address is remembered in this process only.
+   *
+   * @throws IllegalArgumentException if {@code mac} is not a MAC address
+   */
+  static Net network(String mac, Map<String, String> env) {
+    Mega65Finder.parseMac(mac);
+    return new RealNet(env) {
+      private String found;
+
+      @Override
+      public String explicit() {
+        return null;
+      }
+
+      @Override
+      public Optional<String> remembered() {
+        return Optional.ofNullable(found);
       }
 
       @Override
       public String discover() throws IOException {
-        return Mega65Finder.discoverAndRemember(env);
-      }
-
-      @Override
-      public RemoteMode.Result switchOn(String target) throws IOException {
-        var lockFile = Mega65Finder.cacheFile(env).orElseThrow().resolveSibling("listen.lock");
-        try (var ch = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-            var _ = ch.lock()) {
-          // (inside the lock it listens for the beacon first: another process may have typed it)
-          return RemoteMode.switchOn(Target.parse(target), 2);
-        } catch (InterruptedIOException e) {
-          throw e;
-        } catch (IOException | IllegalArgumentException _) {
-          return RemoteMode.Result.OFF;  // e.g. the remembered interface is gone: discovery reports it
-        }
-      }
-
-      @Override
-      public void awaitStart() throws IOException {
-        try {
-          Thread.sleep(5000);  // a trigger while the core starts may hang the MEGA65
-        } catch (InterruptedException e) {
-          Thread.currentThread().interrupt();
-          throw new InterruptedIOException("Interrupted");
-        }
-      }
-
-      @Override
-      public Mega65FileSystem open(String target, Map<String, Object> options) throws IOException {
-        options.put("target", target);
-        return (Mega65FileSystem) FileSystems.newFileSystem(URI.create("mega65://auto/"), options);
-      }
-
-      @Override
-      public long nanoTime() {
-        return System.nanoTime();
+        found = Mega65Finder.findMachine(mac);
+        return found;
       }
     };
+  }
+
+  /** What both kinds of real network share. */
+  private abstract static class RealNet implements Net {
+    final Map<String, String> env;
+
+    RealNet(Map<String, String> env) {
+      this.env = env;
+    }
+
+    @Override
+    public boolean answers(String target) throws IOException {
+      try {
+        var t = Target.parse(target);
+        return t.networkInterface() != null && !Mega65Locator.isWireless(t.networkInterface())
+            && HyppoSession.answers(t, Duration.ofMillis(150));
+      } catch (Mega65BusyException e) {
+        throw e;
+      } catch (IOException | IllegalArgumentException _) {
+        return false;
+      }
+    }
+
+    @Override
+    public RemoteMode.Result switchOn(String target) throws IOException {
+      var lockFile = Mega65Finder.cacheFile(env).orElseThrow().resolveSibling("listen.lock");
+      try (var ch = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+          var _ = ch.lock()) {
+        // (inside the lock it listens for the beacon first: another process may have typed it)
+        return RemoteMode.switchOn(Target.parse(target), 2);
+      } catch (InterruptedIOException e) {
+        throw e;
+      } catch (IOException | IllegalArgumentException _) {
+        return RemoteMode.Result.OFF;  // e.g. the remembered interface is gone: discovery reports it
+      }
+    }
+
+    @Override
+    public void awaitStart() throws IOException {
+      try {
+        Thread.sleep(5000);  // a trigger while the core starts may hang the MEGA65
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new InterruptedIOException("Interrupted");
+      }
+    }
+
+    @Override
+    public Mega65FileSystem open(String target, Map<String, Object> options) throws IOException {
+      options.put("target", target);
+      return (Mega65FileSystem) FileSystems.newFileSystem(URI.create("mega65://auto/"), options);
+    }
+
+    @Override
+    public long nanoTime() {
+      return System.nanoTime();
+    }
   }
 }

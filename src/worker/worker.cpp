@@ -62,6 +62,7 @@ public:
   // Copies within m65: are done here: through KIO they would need two m65: workers at once (one
   // reading, one writing), and the protocol allows one per host (the MEGA65 serves one session).
   WorkerResult copy(const QUrl &src, const QUrl &dest, int, KIO::JobFlags flags) override {
+    if (src.host() != dest.host()) return otherMachine();
     const QDateTime modified = QDateTime::fromString(metaData(QStringLiteral("modified")), Qt::ISODate);
     const qint64 mtime = modified.isValid() ? modified.toSecsSinceEpoch() : -1;
     return run("copy", dest, [&](m65kio::Jvm *j) {
@@ -82,6 +83,7 @@ public:
   }
 
   WorkerResult rename(const QUrl &src, const QUrl &dest, KIO::JobFlags flags) override {
+    if (src.host() != dest.host()) return otherMachine();
     return run("rename", dest, [&](m65kio::Jvm *j) {
       return j->rename(this, path(src), path(dest), flags & KIO::Overwrite);
     });
@@ -102,6 +104,13 @@ public:
 
   void closeConnection() override { release(); }
 
+  // m65://e2-7a-02-ff-86-e4/: the MEGA65 with that MAC address (several on one network); m65:/
+  // has none. KIO starts one worker per host, and may give an idle one another host.
+  void setHost(const QString &host, quint16, const QString &, const QString &) override {
+    qCDebug(KIO_M65) << "host" << host;
+    m_host = host;
+  }
+
   void release() {
     if (m65kio::Jvm *jvm = m65kio::Jvm::existing()) {
       jvm->release(this);
@@ -111,6 +120,9 @@ public:
 
 private:
   static constexpr int RELEASE_AFTER_SECONDS = 1;
+
+  // Between two MEGA65s: KIO then copies through this computer (a get and a put).
+  static WorkerResult otherMachine() { return WorkerResult::fail(KIO::ERR_UNSUPPORTED_ACTION, QString()); }
 
   static QString path(const QUrl &url) {
     const QString p = url.path();
@@ -126,6 +138,7 @@ private:
     QString startError;
     m65kio::Jvm *jvm = m65kio::Jvm::instance(&startError, m_protocol);
     if (!jvm) return WorkerResult::fail(KIO::ERR_WORKER_DEFINED, startError);
+    if (m_protocol == "m65") jvm->setHost(m_host);
     m_errorCode = m65kio::OK;
     m_errorText.clear();
     const int rc = op(jvm);
@@ -237,6 +250,7 @@ private:
   }
 
   const QByteArray m_protocol;
+  QString m_host;
   QElapsedTimer m_putTimer;
   qint64 m_firstData = -1;
   qint64 m_received = 0;

@@ -1,5 +1,7 @@
 # m65kio
 
+<p align="center"><img src="docs/logo.png" alt="m65kio logo" width="600"></p>
+
 [![Build](https://github.com/woepaul/m65kio/actions/workflows/build.yml/badge.svg)](https://github.com/woepaul/m65kio/actions/workflows/build.yml)
 
 The SD card of your [MEGA65](https://mega65.org) in Dolphin: a KIO worker for `m65:/` URLs.
